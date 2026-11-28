@@ -625,11 +625,17 @@ async fn spawn_recycles_finished_same_path_agent() {
     ma.close_agent("root/r").unwrap();
 }
 
-/// A running same-path predecessor is still rejected — recycling only
-/// recognizes terminal states (done/closed) and leaves the close_agent
-/// misfire guard's semantics untouched.
+/// A running same-path predecessor is never stolen — the invariant the old
+/// block-on-collision rule guarded (recycling only recognizes terminal
+/// states; the close_agent misfire guard's semantics stay untouched).
+///
+/// **2026-11-28 reversal** (user decision, session 20261128_ec512f7f): the
+/// same-path spawn now RENAMES instead of failing — the model cannot see the
+/// live roster, and a dead dispatch wastes the whole brief. The running
+/// agent keeps its name and registration; the newcomer lands on `b-2` and
+/// the echo says so.
 #[tokio::test(flavor = "multi_thread")]
-async fn running_agent_still_blocks_same_path_spawn() {
+async fn running_agent_keeps_its_name_while_the_newcomer_renames() {
     // SlowTool is really invoked via ToolCallOnceStub: the child task sits
     // inside tool execution for 30s, so Running is structural rather than a
     // timing race.
@@ -650,7 +656,7 @@ async fn running_agent_still_blocks_same_path_spawn() {
     })
     .await;
 
-    let err = ma
+    let echo = ma
         .spawn_child_with_history(
             "b",
             "prompt2".to_string(),
@@ -661,6 +667,15 @@ async fn running_agent_still_blocks_same_path_spawn() {
             &agent_base::SessionId::new(0),
         )
         .await
-        .expect_err("running predecessor must still block same-path spawn");
-    assert!(err.contains("already exists"), "{err}");
+        .expect("the newcomer renames instead of colliding");
+    assert_eq!(echo.agent_path, "root/b-2");
+    assert_eq!(echo.renamed_from.as_deref(), Some("b-2"));
+    // The no-steal invariant survives the reversal: the running predecessor
+    // keeps its name, its registration and its task.
+    assert!(
+        ma.list_agents()
+            .iter()
+            .any(|a| a.agent_path == "root/b" && a.status == "running"),
+        "the running predecessor must keep its name and registration"
+    );
 }

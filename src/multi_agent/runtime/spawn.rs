@@ -78,8 +78,6 @@ impl MultiAgentRuntime {
         parent_messages: Vec<agent_base::ChatMessage>,
         capability: Option<&ChildToolCapability>,
     ) -> Result<PreparedChild, AgentError> {
-        let path = AgentPath::root().join(name);
-
         // 1. Rollout budget gate (§5.4 gate 1 / §7.2): taken ahead of
         // everything else so a rejection has nothing to roll back — the
         // ticket *is* the reservation. It rides in `PreparedChild` and is
@@ -91,12 +89,35 @@ impl MultiAgentRuntime {
             .try_reserve_spawn()
             .map_err(|e| AgentError::ConfigError(e.to_string()))?;
 
-        // 1.5 Same-name recycle (session 20260920_5ba1bed4): a done/closed
-        // predecessor is stale registration state — its task finished, only
-        // its guard's asynchronous unwind is pending. Hand the path over to
-        // this spawn instead of failing with "already exists" (which forced
-        // the parent into close→respawn dance every acceptance round).
-        let recycled = self.recycle_predecessor(&path);
+        // 1.5 Name resolution — two collisions, one door:
+        // - recycle (session 20260920_5ba1bed4): a done/closed predecessor is
+        //   stale registration state — its task finished, only its guard's
+        //   asynchronous unwind is pending. Hand the path over instead of
+        //   failing with "already exists".
+        // - rename (session 20261128_ec512f7f): a LIVE predecessor owns the
+        //   name. Suffix it (`ui-review-2`) instead of dying on
+        //   `AlreadyExists` — the model cannot see the live roster, and a
+        //   dead dispatch wastes the whole brief. The rename fact rides the
+        //   echo so the parent is told, never a silent swap.
+        let mut name = name.to_string();
+        let mut renamed_from = None;
+        let (path, recycled) = loop {
+            let candidate = AgentPath::root().join(&name);
+            let recycled = self.recycle_predecessor(&candidate);
+            if self.registry.lock().unwrap().get(&candidate).is_none() {
+                break (candidate, recycled);
+            }
+            // Live owner: step the trailing counter (`x` → `x-2` → `x-3`).
+            let next = match name
+                .rsplit_once('-')
+                .and_then(|(base, n)| n.parse::<u32>().ok().map(|k| format!("{base}-{}", k + 1)))
+            {
+                Some(next) => next,
+                None => format!("{name}-2"),
+            };
+            renamed_from = Some(next.clone());
+            name = next;
+        };
 
         // 2. Check limits and register
         {
@@ -199,6 +220,7 @@ impl MultiAgentRuntime {
             resolution,
             generation,
             recycled,
+            renamed_from,
         })
     }
 
@@ -274,6 +296,7 @@ impl MultiAgentRuntime {
             resolution: _resolution,
             generation,
             recycled: _recycled,
+            renamed_from: _renamed_from,
         } = prepared;
 
         let task_timeout = self.task_timeout;
@@ -369,6 +392,7 @@ impl MultiAgentRuntime {
                 registered_tools: spawned.spawned_tools.clone(),
                 degraded_reason: spawned.resolution().degraded_reason.clone(),
                 recycled: spawned.recycled,
+                renamed_from: spawned.renamed_from.clone(),
             })
     }
 
@@ -436,6 +460,7 @@ impl MultiAgentRuntime {
         let spawned_tools = prepared.spawned_tools.clone();
         let resolution = prepared.resolution.clone();
         let prepared_recycled = prepared.recycled;
+        let prepared_renamed_from = prepared.renamed_from.clone();
         self.spawn_ready(prepared);
         // T8 wiring: publish the echo for `list_agents` — but only when the
         // child actually holds write tools. A read-only child's registered
@@ -455,6 +480,7 @@ impl MultiAgentRuntime {
             spawned_tools,
             resolution,
             recycled: prepared_recycled,
+            renamed_from: prepared_renamed_from,
         })
     }
 }
@@ -494,6 +520,9 @@ struct PreparedChild {
     /// Whether a finished same-path predecessor was recycled (the fact
     /// echoed to the parent agent).
     recycled: bool,
+    /// The name this spawn ended up with when the requested one was taken
+    /// by a live predecessor (echoed to the parent agent).
+    renamed_from: Option<String>,
 }
 
 /// Result of [`MultiAgentRuntime::spawn_with_config`] (design §5.4).
@@ -509,6 +538,9 @@ pub(crate) struct SpawnedChild {
     /// True when a finished same-path predecessor was recycled to make room
     /// for this spawn (surfaced in the spawn echo).
     recycled: bool,
+    /// The name this spawn ended up with when the requested one was taken by
+    /// a live predecessor (surfaced in the spawn echo).
+    renamed_from: Option<String>,
 }
 
 impl SpawnedChild {
@@ -542,6 +574,10 @@ pub struct SpawnEcho {
     /// recycled by this spawn (session 20260920_5ba1bed4) — the parent
     /// agent sees the fact instead of a silent takeover.
     pub recycled: bool,
+    /// The name this spawn ended up with when the requested `task_name` was
+    /// taken by a live predecessor (`Some("ui-review-2")`) — the parent agent
+    /// sees the rename instead of silently holding a stale name.
+    pub renamed_from: Option<String>,
 }
 
 /// The child task's cleanup credential (design doc §5.4, review B-2/M-2/M-7).
