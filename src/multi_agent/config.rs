@@ -228,6 +228,13 @@ pub struct MultiAgentConfig {
     /// sailed past a root capped at 16k).
     pub child_max_tool_output_chars: Option<usize>,
 
+    /// 闸2 withholding threshold applied to every child engine (C 域
+    /// §3.2): over-threshold child outputs negotiate before entering the
+    /// child's context. `None` = engine default (the layer off). Thread the
+    /// same value as `child_max_tool_output_chars` — the pair rides one
+    /// chain (扣留阈值与输出上限继承对齐).
+    pub child_tool_output_withhold_threshold: Option<usize>,
+
     /// Control-plane limits (token budget, cumulative spawns, live
     /// concurrency, per-task timeout). All `None` by default — behaviour
     /// unchanged unless a knob is explicitly set (see [`ControlConfig`]).
@@ -247,6 +254,7 @@ impl Default for MultiAgentConfig {
             allow_child_write: false,
             child_fork_history: None,
             child_max_tool_output_chars: None,
+            child_tool_output_withhold_threshold: None,
             control: ControlConfig::default(),
         }
     }
@@ -274,6 +282,7 @@ impl MultiAgentConfig {
             allow_child_write: false,
             child_fork_history: None,
             child_max_tool_output_chars: None,
+            child_tool_output_withhold_threshold: None,
             control: ControlConfig::default(),
         }
     }

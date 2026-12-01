@@ -502,3 +502,52 @@ async fn test_adapter_call_without_content_falls_back_to_json() {
         .unwrap();
     assert!(content_text(&out).contains("no content field"));
 }
+
+/// protects: C 域 §3.1/§3.2 — the injected `purpose` and the opt-in
+/// `accept_large_output` are ours, not the server's: a proxy that forwards
+/// them makes strict servers reject the call (their schema has no such
+/// key). fails_when=the forwarded arguments carry either meta key.
+/// no_claim=server-side validation behavior.
+#[tokio::test]
+async fn adapter_strips_meta_keys_before_forwarding() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/mcp"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "jsonrpc": "2.0", "id": 1,
+            "result": {"content": [{"type": "text", "text": "ok"}]}
+        })))
+        .mount(&server)
+        .await;
+
+    let client = Arc::new(http_client(&server).await);
+    let adapter = McpToolAdapter::new(tool_info(), client, "brave");
+    let out = adapter
+        .call(
+            &json!({
+                "q": "rust",
+                "purpose": "search the docs",
+                "accept_large_output": true
+            }),
+            &ToolContext::for_test(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(content_text(&out), "ok");
+
+    let requests = server.received_requests().await.unwrap();
+    let call = requests
+        .iter()
+        .rev()
+        .find_map(|r| {
+            let body: Value = serde_json::from_slice(&r.body).ok()?;
+            (body["method"] == "tools/call").then_some(body)
+        })
+        .expect("a tools/call must reach the server");
+    assert_eq!(
+        call["params"]["arguments"],
+        json!({"q": "rust"}),
+        "purpose and accept_large_output must not reach the server: {}",
+        call["params"]["arguments"]
+    );
+}

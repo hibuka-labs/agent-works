@@ -359,6 +359,24 @@ impl Tool for McpToolAdapter {
     }
 
     async fn call(&self, args: &Value, _ctx: &ToolContext) -> AgentResult<Vec<Content>> {
+        // C 域 §3.1/§3.2: `purpose` and `accept_large_output` are ours, not
+        // the server's — forward the caller's real arguments only (top-level
+        // keys; nested data is the server's).
+        let forwarded;
+        let args = if args.as_object().is_some_and(|o| {
+            o.contains_key(agent_base::tool::purpose::PURPOSE_FIELD)
+                || o.contains_key(agent_base::tool::withhold::ACCEPT_LARGE_OUTPUT_KEY)
+        }) {
+            let mut stripped = args.clone();
+            if let Some(object) = stripped.as_object_mut() {
+                object.remove(agent_base::tool::purpose::PURPOSE_FIELD);
+                object.remove(agent_base::tool::withhold::ACCEPT_LARGE_OUTPUT_KEY);
+            }
+            forwarded = stripped;
+            &forwarded
+        } else {
+            args
+        };
         let result = self.mcp_client.call_tool(&self.original_name, args).await?;
         let content = result
             .get("content")

@@ -60,6 +60,12 @@ pub struct ChildConfig {
     /// §6.5 valve). `None` = inherit the runtime's
     /// [`child_max_tool_output_chars`](super::config::MultiAgentConfig::child_max_tool_output_chars).
     pub max_tool_output_chars: Option<usize>,
+
+    /// Per-spawn 闸2 withholding threshold (C 域 §3.2,
+    /// [`AgentBuilder::tool_output_withhold_threshold`]). `None` = inherit
+    /// the runtime's
+    /// [`child_tool_output_withhold_threshold`](super::config::MultiAgentConfig::child_tool_output_withhold_threshold).
+    pub tool_output_withhold_threshold: Option<usize>,
 }
 
 // ---------------------------------------------------------------------------
@@ -82,6 +88,7 @@ mod tests {
         assert!(c.full_permission.is_none());
         assert!(c.model.is_none());
         assert!(c.max_tool_output_chars.is_none());
+        assert!(c.tool_output_withhold_threshold.is_none());
     }
 
     #[test]

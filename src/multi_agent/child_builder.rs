@@ -24,6 +24,7 @@ struct ChildFieldSet {
     context_window: bool,
     full_permission: bool,
     max_tool_output_chars: bool,
+    tool_output_withhold_threshold: bool,
 }
 
 /// Builder for one spawned child agent. Entry point:
@@ -105,6 +106,13 @@ impl ChildBuilder {
         self
     }
 
+    /// Per-spawn 闸2 withholding threshold (C 域 §3.2).
+    pub fn tool_output_withhold_threshold(mut self, chars: usize) -> Self {
+        self.draft.tool_output_withhold_threshold = Some(chars);
+        self.explicit.tool_output_withhold_threshold = true;
+        self
+    }
+
     /// Apply a preset: fill only the fields the user has not set. Order
     /// relative to the setters does not matter for precedence — a later
     /// setter still wins (it marks the field explicit).
@@ -127,6 +135,11 @@ impl ChildBuilder {
         }
         if !self.explicit.max_tool_output_chars && p.max_tool_output_chars.is_some() {
             self.draft.max_tool_output_chars = p.max_tool_output_chars;
+        }
+        if !self.explicit.tool_output_withhold_threshold
+            && p.tool_output_withhold_threshold.is_some()
+        {
+            self.draft.tool_output_withhold_threshold = p.tool_output_withhold_threshold;
         }
         self
     }
@@ -256,6 +269,7 @@ mod tests {
                 context_window: Some(4096),
                 full_permission: Some(true),
                 max_tool_output_chars: Some(4096),
+                tool_output_withhold_threshold: Some(2000),
                 ..Default::default()
             },
         )
@@ -365,6 +379,20 @@ mod tests {
             4096usize,
             |b, v| b.max_tool_output_chars(v),
             |b| b.draft.max_tool_output_chars,
+        );
+    }
+
+    #[test]
+    fn merge_matrix_tool_output_withhold_threshold() {
+        // 闸2 per-spawn override (C 域 §3.2): same precedence rule as the
+        // output cap it pairs with — setter survives preset, preset fills
+        // only in the setter's absence.
+        merge_cells(
+            "tool_output_withhold_threshold",
+            8_000usize,
+            2_000usize,
+            |b, v| b.tool_output_withhold_threshold(v),
+            |b| b.draft.tool_output_withhold_threshold,
         );
     }
 

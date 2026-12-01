@@ -201,6 +201,15 @@ impl MultiAgentRuntime {
             builder = builder.max_tool_output_chars(max_chars);
         }
 
+        // 闸2 withholding threshold (C 域 §3.2): same three-way fall back —
+        // per-spawn override, else the runtime's child default, else off.
+        if let Some(chars) = config
+            .tool_output_withhold_threshold
+            .or(self.child_tool_output_withhold_threshold)
+        {
+            builder = builder.tool_output_withhold_threshold(chars);
+        }
+
         // Register business tools (NOT multi-agent tools): global exclusion
         // first, then the per-child whitelist (§5.4 "exclude-first, then whitelist").
         // `registered` records the names actually handed to the child — the

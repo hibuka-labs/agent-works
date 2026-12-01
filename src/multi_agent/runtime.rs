@@ -126,6 +126,10 @@ pub struct MultiAgentRuntime {
     /// [`MultiAgentConfig::child_max_tool_output_chars`]).
     child_max_tool_output_chars: Option<usize>,
 
+    /// 闸2 withholding threshold applied to every child engine (see
+    /// [`MultiAgentConfig::child_tool_output_withhold_threshold`]).
+    child_tool_output_withhold_threshold: Option<usize>,
+
     /// Deployment autonomy mode (design §7.5). Drives the `Manual`
     /// three-layer expansion in `spawn_permission`, the per-child
     /// `capability::read_only_nudge` gate (both in `build`), and
@@ -213,6 +217,7 @@ impl MultiAgentRuntime {
             Arc::new(Mutex::new(HashMap::new()));
         let child_fork_history = config.child_fork_history.clone();
         let child_max_tool_output_chars = config.child_max_tool_output_chars;
+        let child_tool_output_withhold_threshold = config.child_tool_output_withhold_threshold;
         // Control plane: the config knobs land in `AgentControl` (budget +
         // limiter). `None` knobs → unlimited gates that still count (§7.2).
         let control = Arc::new(AgentControl::new(&config.control));
@@ -237,6 +242,7 @@ impl MultiAgentRuntime {
             spawned_tools,
             child_fork_history,
             child_max_tool_output_chars,
+            child_tool_output_withhold_threshold,
             autonomy,
             write_tools,
             task_timeout,

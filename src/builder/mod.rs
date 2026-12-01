@@ -224,9 +224,28 @@ impl AgentBuilder {
         }
     }
 
+    /// Purpose-injection policy for tool definitions (C-domain §3.1) — the
+    /// product classifies, the kernel injects at the definition throat.
+    pub fn purpose_policy(self, policy: agent_base::PurposePolicy) -> Self {
+        Self {
+            inner: self.inner.purpose_policy(policy),
+            ..self
+        }
+    }
+
     pub fn max_tool_output_chars(self, max_chars: usize) -> Self {
         Self {
             inner: self.inner.max_tool_output_chars(max_chars),
+            ..self
+        }
+    }
+
+    /// 闸2 withholding threshold (C 域 §3.2): outputs over this many chars
+    /// negotiate before entering context. Pairs with
+    /// [`Self::max_tool_output_chars`] (闸3) — threshold below the cap.
+    pub fn tool_output_withhold_threshold(self, chars: usize) -> Self {
+        Self {
+            inner: self.inner.tool_output_withhold_threshold(chars),
             ..self
         }
     }
