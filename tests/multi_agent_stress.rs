@@ -260,20 +260,21 @@ async fn concurrent_storm_respects_cap_exactly() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn failed_spawns_never_charge_the_spawn_budget() {
-    // Same-name recycle (session 20260920_5ba1bed4) makes a re-spawn of a
-    // finished predecessor succeed — and a freshly spawned child with no
-    // task derives `done` immediately. The duplicate rejections this test
-    // needs therefore require a predecessor that is verifiably mid-task:
-    // u0 gets a hanging task and the loop waits for `running` before any
-    // dupe attempt.
-    const UNIQUE: usize = 50; // even attempts
-    const DUPES: usize = 50; // odd attempts reuse the running u0
+    // 0ea851f (session 20261128_ec512f7f): name collisions auto-rename
+    // instead of failing, so the duplicate-rejection scenario this test
+    // was born with no longer exists. The point stands unchanged — a spawn
+    // rejected AFTER its budget reservation must roll the ticket straight
+    // back — and the remaining post-reservation failure is the registry
+    // limit (`can_spawn`). u0 keeps a hanging task so nothing recycles
+    // mid-loop and skews the counts.
+    const ATTEMPTS: usize = 100;
+    const CAP: usize = 32; // max_sub_agents: u0 + 31 fresh names commit
     let rt = runtime_with_client(
         Arc::new(HangingLlm),
         MultiAgentConfig {
-            max_sub_agents: 128,
+            max_sub_agents: CAP,
             control: ControlConfig {
-                max_spawns: Some(UNIQUE + 10), // cap high enough to admit all spawns
+                max_spawns: Some(ATTEMPTS), // budget never stops these spawns
                 ..Default::default()
             },
             ..MultiAgentConfig::enabled()
@@ -296,26 +297,28 @@ async fn failed_spawns_never_charge_the_spawn_budget() {
 
     let mut ok = 0;
     let mut err = 0;
-    for i in 0..UNIQUE + DUPES {
-        let name = if i % 2 == 0 {
-            format!("v{}", i / 2)
-        } else {
-            "u0".to_string() // registry duplicate → spawn fails after reserve
-        };
-        match rt.child().system_prompt("worker").spawn(name).await {
+    for i in 0..ATTEMPTS {
+        match rt
+            .child()
+            .system_prompt("worker")
+            .spawn(format!("v{i}"))
+            .await
+        {
             Ok(_) => ok += 1,
             Err(_) => err += 1,
         }
     }
-    assert_eq!(ok, UNIQUE);
-    assert_eq!(err, DUPES);
+    assert_eq!(
+        ok,
+        CAP - 1,
+        "the registry cap admits u0 + {CAP} - 1 fresh names"
+    );
+    assert_eq!(err, ATTEMPTS - (CAP - 1), "the rest fail at the cap");
     // Ticket discipline (§7.2): only the committed spawns remain counted —
-    // the 50 registry rejections rolled their reservation straight back.
-    // UNIQUE + 1: u0 (the dupe target, spawned above the loop) plus the 50
-    // fresh v-names; a hanging task charges no extra ticket.
+    // every post-reservation rejection rolled its ticket straight back.
     assert_eq!(
         rt.control().status().spawn_count,
-        UNIQUE + 1,
+        CAP,
         "rolled-back spawns must not charge the budget"
     );
 }
