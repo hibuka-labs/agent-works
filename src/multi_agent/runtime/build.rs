@@ -62,7 +62,13 @@ impl MultiAgentRuntime {
             ..Default::default()
         };
         let (runtime, _spawned, _res) = self
-            .build_child_runtime_with_config(&config, full_permission, None, "root/test-child", None)
+            .build_child_runtime_with_config(
+                &config,
+                full_permission,
+                None,
+                "root/test-child",
+                None,
+            )
             .await?;
         Ok(runtime)
     }
@@ -291,12 +297,10 @@ impl MultiAgentRuntime {
             // actually fight over (they never share one). `None` = the shared
             // tree, hand_to_child passes through unchanged.
             let hand_to_child: Arc<dyn Tool> = match worktree_root {
-                Some(root) => Arc::new(
-                    crate::multi_agent::worktree::rebase::RebaseTool::new(
-                        hand_to_child,
-                        root.to_path_buf(),
-                    ),
-                ),
+                Some(root) => Arc::new(crate::multi_agent::worktree::rebase::RebaseTool::new(
+                    hand_to_child,
+                    root.to_path_buf(),
+                )),
                 None => hand_to_child,
             };
             builder = builder.register_tool_arc(hand_to_child);

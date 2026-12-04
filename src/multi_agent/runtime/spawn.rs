@@ -387,20 +387,26 @@ impl MultiAgentRuntime {
             model,
             ..Default::default()
         };
-        self.spawn_with_config_forked(name.to_string(), config, parent_messages, capability, worktree)
-            .await
-            // Legacy error strings preserved byte-for-byte (see spawn_child).
-            .map_err(|e| match e {
-                AgentError::ConfigError(s) => s,
-                other => other.to_string(),
-            })
-            .map(|spawned| SpawnEcho {
-                agent_path: spawned.path.to_string(),
-                registered_tools: spawned.spawned_tools.clone(),
-                degraded_reason: spawned.resolution().degraded_reason.clone(),
-                recycled: spawned.recycled,
-                renamed_from: spawned.renamed_from.clone(),
-            })
+        self.spawn_with_config_forked(
+            name.to_string(),
+            config,
+            parent_messages,
+            capability,
+            worktree,
+        )
+        .await
+        // Legacy error strings preserved byte-for-byte (see spawn_child).
+        .map_err(|e| match e {
+            AgentError::ConfigError(s) => s,
+            other => other.to_string(),
+        })
+        .map(|spawned| SpawnEcho {
+            agent_path: spawned.path.to_string(),
+            registered_tools: spawned.spawned_tools.clone(),
+            degraded_reason: spawned.resolution().degraded_reason.clone(),
+            recycled: spawned.recycled,
+            renamed_from: spawned.renamed_from.clone(),
+        })
     }
 
     /// Fluent entry point for the new spawn API (§5.3). Takes `&Arc<Self>`
@@ -461,7 +467,14 @@ impl MultiAgentRuntime {
         // always a direct child of root. The *actual* registered tool set is
         // echoed in `SpawnedChild::spawned_tools`.
         let prepared = self
-            .spawn_inner(&name, 1, &config, parent_messages, capability.as_ref(), worktree)
+            .spawn_inner(
+                &name,
+                1,
+                &config,
+                parent_messages,
+                capability.as_ref(),
+                worktree,
+            )
             .await?;
 
         let path = prepared.path.clone();

@@ -24,7 +24,11 @@ impl Tool for RecordingTool {
     fn schema(&self) -> serde_json::Value {
         self.schema.clone()
     }
-    async fn call(&self, args: &serde_json::Value, _ctx: &ToolContext) -> AgentResult<Vec<Content>> {
+    async fn call(
+        &self,
+        args: &serde_json::Value,
+        _ctx: &ToolContext,
+    ) -> AgentResult<Vec<Content>> {
         self.seen.lock().unwrap().push(args.clone());
         Ok(vec![Content::text("ok")])
     }
@@ -173,5 +177,9 @@ async fn wrapper_is_wire_transparent_and_leaves_other_args_alone() {
         .await
         .unwrap();
     let seen = inner.seen.lock().unwrap();
-    assert_eq!(seen[0]["offset"], serde_json::json!(7), "other args untouched");
+    assert_eq!(
+        seen[0]["offset"],
+        serde_json::json!(7),
+        "other args untouched"
+    );
 }

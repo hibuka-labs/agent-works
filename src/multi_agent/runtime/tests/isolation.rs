@@ -307,7 +307,10 @@ async fn parallel_children_same_file_never_stomp_each_other() {
     let repo = repo_with_commit();
     let h1 = WorktreeHandle::create(repo.path(), "e2e-par-1").expect("create");
     let h2 = WorktreeHandle::create(repo.path(), "e2e-par-2").expect("create");
-    let (wt1, wt2) = (h1.worktree_dir().to_path_buf(), h2.worktree_dir().to_path_buf());
+    let (wt1, wt2) = (
+        h1.worktree_dir().to_path_buf(),
+        h2.worktree_dir().to_path_buf(),
+    );
     let writer = Arc::new(WriteFixtureTool::default());
     let ma = make_ma_runtime_with_tools(
         Arc::new(QueuedCallsStub::new(
@@ -339,10 +342,7 @@ async fn parallel_children_same_file_never_stomp_each_other() {
     );
 
     // The root gets one applied and one conflict — never a silent clobber.
-    let (ra, rb) = (
-        r1.result.unwrap_or_default(),
-        r2.result.unwrap_or_default(),
-    );
+    let (ra, rb) = (r1.result.unwrap_or_default(), r2.result.unwrap_or_default());
     let applied = [ra.as_str(), rb.as_str()]
         .iter()
         .filter(|t| t.contains("status=\"applied\""))
@@ -373,7 +373,8 @@ async fn default_spawn_stays_on_the_shared_tree_untouched() {
     let r = ma.wait_for_result(Some(&path), 10_000).await;
 
     assert_eq!(
-        recorder.seen.lock().unwrap()[0], "new.txt",
+        recorder.seen.lock().unwrap()[0],
+        "new.txt",
         "the none path must not rewrite arguments"
     );
     let receipt = r.result.expect("receipt text");

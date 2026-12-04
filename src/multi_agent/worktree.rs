@@ -169,7 +169,12 @@ impl WorktreeHandle {
             // it down and start clean rather than failing the spawn.
             let _ = git(
                 &git_root,
-                &["worktree", "remove", "--force", &worktree_dir.to_string_lossy()],
+                &[
+                    "worktree",
+                    "remove",
+                    "--force",
+                    &worktree_dir.to_string_lossy(),
+                ],
             );
             let _ = std::fs::remove_dir_all(&worktree_dir);
         }
@@ -207,7 +212,6 @@ impl WorktreeHandle {
     /// one patch: tracked edits, new files and deletions (`add -A` stages the
     /// lot, `diff --cached --binary` keeps binary payloads intact).
     pub fn collect_patch(&self) -> Result<PatchOutcome, String> {
-        
         git(&self.worktree_dir, &["add", "-A"])?;
         let patch = git_raw(&self.worktree_dir, &["diff", "--cached", "--binary"])?;
         let changed_files = diff_files(&patch);
@@ -244,10 +248,7 @@ impl WorktreeHandle {
             .map_err(|e| format!("failed to run git apply: {e}"))?;
         {
             use std::io::Write;
-            let stdin = child
-                .stdin
-                .as_mut()
-                .ok_or("git apply stdin unavailable")?;
+            let stdin = child.stdin.as_mut().ok_or("git apply stdin unavailable")?;
             stdin
                 .write_all(patch.as_bytes())
                 .map_err(|e| format!("failed to feed git apply: {e}"))?;
@@ -276,7 +277,12 @@ impl WorktreeHandle {
         self.removed = true;
         let _ = git(
             &self.git_root,
-            &["worktree", "remove", "--force", &self.worktree_dir.to_string_lossy()],
+            &[
+                "worktree",
+                "remove",
+                "--force",
+                &self.worktree_dir.to_string_lossy(),
+            ],
         );
         // Belt for a worktree git never registered (create half-failed).
         let _ = std::fs::remove_dir_all(&self.worktree_dir);
@@ -383,10 +389,12 @@ pub fn wrap_up_task(
         Ok(outcome) if outcome.is_empty() => None,
         Ok(outcome) => {
             let apply = if task_ok {
-                handle.apply_to_root(&outcome.patch).unwrap_or_else(|why| ApplyOutcome {
-                    status: ApplyStatus::Carried,
-                    conflict_report: why,
-                })
+                handle
+                    .apply_to_root(&outcome.patch)
+                    .unwrap_or_else(|why| ApplyOutcome {
+                        status: ApplyStatus::Carried,
+                        conflict_report: why,
+                    })
             } else {
                 ApplyOutcome {
                     status: ApplyStatus::Carried,

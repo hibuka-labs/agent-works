@@ -84,11 +84,23 @@ async fn gated_tool_wraps_write_file_on_spawned_children() {
         ..Default::default()
     };
     let (child_a, _reg, _res) = ma
-        .build_child_runtime_with_config(&config, true, Some(&ChildToolCapability::Write), "root/a", None)
+        .build_child_runtime_with_config(
+            &config,
+            true,
+            Some(&ChildToolCapability::Write),
+            "root/a",
+            None,
+        )
         .await
         .unwrap();
     let (child_b, _reg, _res) = ma
-        .build_child_runtime_with_config(&config, true, Some(&ChildToolCapability::Write), "root/b", None)
+        .build_child_runtime_with_config(
+            &config,
+            true,
+            Some(&ChildToolCapability::Write),
+            "root/b",
+            None,
+        )
         .await
         .unwrap();
     // Each child runtime holds its own write_file registration (at the name
@@ -117,7 +129,13 @@ async fn gate_disabled_still_spawns_write_children() {
         ..Default::default()
     };
     let (_child, registered, _res) = ma
-        .build_child_runtime_with_config(&config, true, Some(&ChildToolCapability::Write), "root/a", None)
+        .build_child_runtime_with_config(
+            &config,
+            true,
+            Some(&ChildToolCapability::Write),
+            "root/a",
+            None,
+        )
         .await
         .unwrap();
     assert!(registered.contains("write_file"));

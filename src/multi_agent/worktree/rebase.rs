@@ -69,11 +69,7 @@ pub struct RebaseTool {
 impl RebaseTool {
     pub fn new(inner: Arc<dyn Tool>, root: PathBuf) -> Self {
         let rules = plan_from_schema(&inner.schema());
-        Self {
-            inner,
-            root,
-            rules,
-        }
+        Self { inner, root, rules }
     }
 
     /// Rebase one string value: relative joins the root, absolute is verbatim.

@@ -249,7 +249,8 @@ pub struct MultiAgentConfig {
     ///
     /// Empty (default) = behaviour unchanged: the capability layer's
     /// exclusion/exemption rules decide the face exactly as before.
-    pub child_tool_whitelist: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    pub child_tool_whitelist:
+        std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
 }
 
 impl Default for MultiAgentConfig {

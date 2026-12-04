@@ -116,8 +116,7 @@ fn create_outside_a_checkout_fails_loud_instead_of_sharing_the_tree() {
 #[test]
 fn create_survives_an_ugly_label() {
     let repo = repo_with_commit();
-    let handle =
-        WorktreeHandle::create(repo.path(), "审计/报告 v2 (final) FINAL").expect("create");
+    let handle = WorktreeHandle::create(repo.path(), "审计/报告 v2 (final) FINAL").expect("create");
     assert!(handle.worktree_dir().exists());
 }
 
@@ -136,8 +135,14 @@ fn find_git_root_sees_both_checkout_shapes() {
 
     // Linked-worktree shape: `.git` is a file, not a directory.
     let linked = repo.path().join("linked");
-    git(repo.path(), &["worktree", "add", "-q", "--detach", "linked", "HEAD"]);
-    assert!(linked.join(".git").is_file(), "linked worktree: .git is a file");
+    git(
+        repo.path(),
+        &["worktree", "add", "-q", "--detach", "linked", "HEAD"],
+    );
+    assert!(
+        linked.join(".git").is_file(),
+        "linked worktree: .git is a file"
+    );
     assert_eq!(
         find_git_root(&linked).as_deref(),
         Some(linked.as_path()),
@@ -148,7 +153,10 @@ fn find_git_root_sees_both_checkout_shapes() {
         Some(linked.as_path())
     );
 
-    assert_eq!(find_git_root(&std::env::temp_dir().join("definitely-not-a-repo")), None);
+    assert_eq!(
+        find_git_root(&std::env::temp_dir().join("definitely-not-a-repo")),
+        None
+    );
 }
 
 // ── Group 2: patch collection, root apply, receipt composition ──────────────
@@ -184,7 +192,8 @@ fn collect_patch_picks_up_modified_new_and_deleted_files() {
         "a NEW file must ride the patch (git diff alone would miss untracked files)"
     );
     assert!(
-        outcome.patch.contains("gone soon") || outcome.changed_files.iter().any(|f| f == "doomed.txt"),
+        outcome.patch.contains("gone soon")
+            || outcome.changed_files.iter().any(|f| f == "doomed.txt"),
         "a deletion must ride the patch"
     );
     for expected in ["file.txt", "fresh.txt", "doomed.txt"] {
@@ -309,28 +318,40 @@ fn receipt_section_carries_the_verdict_and_never_drops_the_patch() {
         changed_files: vec!["file.txt".to_string()],
     };
 
-    let empty = receipt_section(&PatchOutcome::default(), &ApplyOutcome {
-        status: ApplyStatus::Empty,
-        conflict_report: String::new(),
-    });
+    let empty = receipt_section(
+        &PatchOutcome::default(),
+        &ApplyOutcome {
+            status: ApplyStatus::Empty,
+            conflict_report: String::new(),
+        },
+    );
     assert!(empty.contains("status=\"empty\""), "{empty}");
     assert!(!empty.contains("diff --git"), "an empty patch has no body");
 
-    let applied = receipt_section(&outcome, &ApplyOutcome {
-        status: ApplyStatus::Applied,
-        conflict_report: String::new(),
-    });
+    let applied = receipt_section(
+        &outcome,
+        &ApplyOutcome {
+            status: ApplyStatus::Applied,
+            conflict_report: String::new(),
+        },
+    );
     assert!(applied.contains("status=\"applied\""), "{applied}");
-    assert!(applied.contains("file.txt"), "the applied summary names the files");
+    assert!(
+        applied.contains("file.txt"),
+        "the applied summary names the files"
+    );
     assert!(
         !applied.contains("child's version"),
         "an applied patch is already in the root — the body is token burn"
     );
 
-    let conflicts = receipt_section(&outcome, &ApplyOutcome {
-        status: ApplyStatus::Conflicts,
-        conflict_report: "error: patch failed: file.txt:1".to_string(),
-    });
+    let conflicts = receipt_section(
+        &outcome,
+        &ApplyOutcome {
+            status: ApplyStatus::Conflicts,
+            conflict_report: "error: patch failed: file.txt:1".to_string(),
+        },
+    );
     assert!(conflicts.contains("status=\"conflicts\""), "{conflicts}");
     assert!(
         conflicts.contains("file.txt:1"),
@@ -359,9 +380,15 @@ fn wrap_up_carries_partial_production_when_the_task_failed() {
 
     let result = wrap_up_task(&handle, false, Some("task timed out".to_string()))
         .expect("receipt rides the result text");
-    assert!(result.starts_with("task timed out"), "the child's own words come first");
+    assert!(
+        result.starts_with("task timed out"),
+        "the child's own words come first"
+    );
     assert!(result.contains("status=\"carried\""), "{result}");
-    assert!(result.contains("half-finished"), "the draft rides: {result}");
+    assert!(
+        result.contains("half-finished"),
+        "the draft rides: {result}"
+    );
     assert!(
         !repo.path().join("draft.md").exists(),
         "a failed task's production must NOT be applied to the root"
@@ -377,7 +404,10 @@ fn wrap_up_stays_silent_when_nothing_changed() {
     let repo = repo_with_commit();
     let handle = WorktreeHandle::create(repo.path(), "unit-wrapidle").expect("create");
     let result = wrap_up_task(&handle, true, Some("all clear".to_string())).expect("same text");
-    assert_eq!(result, "all clear", "no section when there is nothing to say");
+    assert_eq!(
+        result, "all clear",
+        "no section when there is nothing to say"
+    );
 }
 
 /// Value: protects=the error-report path — if git itself fails during the
