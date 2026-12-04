@@ -94,6 +94,7 @@ async fn test_spawn_child_with_history_defaults_to_none() {
             None,
             None,
             &agent_base::SessionId::new(0),
+            None,
         )
         .await
         .expect("spawn with history");
@@ -603,6 +604,7 @@ async fn spawn_recycles_finished_same_path_agent() {
             None,
             None,
             &agent_base::SessionId::new(0),
+            None,
         )
         .await
         .expect("same-name respawn after done must recycle, not collide");
@@ -665,6 +667,7 @@ async fn running_agent_keeps_its_name_while_the_newcomer_renames() {
             None,
             None,
             &agent_base::SessionId::new(0),
+            None,
         )
         .await
         .expect("the newcomer renames instead of colliding");

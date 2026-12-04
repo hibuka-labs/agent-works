@@ -38,6 +38,7 @@ pub mod path;
 pub mod preset;
 pub mod registry;
 pub mod runtime;
+pub mod worktree;
 pub mod write_gate;
 
 pub use budget::{BudgetError, RolloutBudget, SpawnTicket, usage_total};
@@ -53,4 +54,5 @@ pub use path::AgentPath;
 pub use preset::ChildPreset;
 pub use runtime::MultiAgentRuntime;
 pub use runtime::{ChildReport, ChildResultEvent};
+pub use worktree::WorktreeHandle;
 pub use write_gate::{GatedTool, WRITE_GATE_TOOLS, WorkspaceWriteGate};

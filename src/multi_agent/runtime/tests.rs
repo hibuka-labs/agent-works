@@ -317,6 +317,7 @@ mod control;
 mod denied;
 mod external;
 mod fork;
+mod isolation;
 mod lifecycle;
 mod outcome;
 mod permission;

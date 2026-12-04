@@ -62,7 +62,7 @@ impl MultiAgentRuntime {
             ..Default::default()
         };
         let (runtime, _spawned, _res) = self
-            .build_child_runtime_with_config(&config, full_permission, None, "root/test-child")
+            .build_child_runtime_with_config(&config, full_permission, None, "root/test-child", None)
             .await?;
         Ok(runtime)
     }
@@ -80,6 +80,7 @@ impl MultiAgentRuntime {
         full_permission: bool,
         capability: Option<&ChildToolCapability>,
         child_path: &str,
+        worktree_root: Option<&std::path::Path>,
     ) -> AgentResult<(AgentRuntime, BTreeSet<String>, CapabilityResolution)> {
         // Capability resolution (the single encoding point, design 2026-09-19
         // D2): the per-spawn adjusted exclusion set is produced here and
@@ -226,11 +227,14 @@ impl MultiAgentRuntime {
         // is unchanged, what changes is the list inside the gate, not the gate.
         let excluded = &resolution.excluded_tools;
 
-        // The preset whitelist takes priority; when no preset is requested,
-        // `ChildConfig.tool_names` is used as before.
-        let tool_names: Option<&BTreeSet<String>> = resolution
-            .tool_names
-            .as_ref()
+        // Per-kind whitelist first (D 域 #17, claw-code
+        // `allowed_tools_for_subagent` form): a deployment entry for this
+        // spawn kind's label replaces both the preset's built-in set and the
+        // loose "all minus excluded" face. Then the preset whitelist; when no
+        // preset is requested, `ChildConfig.tool_names` is used as before.
+        let kind_face = capability.and_then(|c| self.child_tool_whitelist.get(&c.label()));
+        let tool_names: Option<&BTreeSet<String>> = kind_face
+            .or(resolution.tool_names.as_ref())
             .or(config.tool_names.as_ref());
         let mut registered: BTreeSet<String> = BTreeSet::new();
         for tool in &self.business_tools {
@@ -280,6 +284,20 @@ impl MultiAgentRuntime {
                 ))
             } else {
                 tool.clone()
+            };
+            // Worktree isolation (D 域 #19): rebase the workspace-anchored
+            // arguments onto the child's own checkout — outside the write
+            // gate so gate claims track the WORKTREE path two children
+            // actually fight over (they never share one). `None` = the shared
+            // tree, hand_to_child passes through unchanged.
+            let hand_to_child: Arc<dyn Tool> = match worktree_root {
+                Some(root) => Arc::new(
+                    crate::multi_agent::worktree::rebase::RebaseTool::new(
+                        hand_to_child,
+                        root.to_path_buf(),
+                    ),
+                ),
+                None => hand_to_child,
             };
             builder = builder.register_tool_arc(hand_to_child);
             registered.insert(name.to_string());

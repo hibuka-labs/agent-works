@@ -149,3 +149,56 @@ async fn spawn_with_config_wires_max_turns_and_runs() {
     let r = ma.wait_for_result(Some(&path), 2000).await;
     assert_eq!(r.status, "ok");
 }
+
+/// Value: protects=D 域 #17's per-kind whitelist seam (claw-code
+/// `allowed_tools_for_subagent` form) — a deployment entry for the spawn
+/// kind's label replaces the loose "all minus excluded" face with a positive
+/// face, which is what makes 探查型只读/执行型才给写 structural instead of a
+/// hope about the exclusion table. fails_when=the table is ignored (the child
+/// gets the whole face) or a table face is further filtered by it.
+/// why_new=the seam is new. seam=registration loop; no_claim=about which
+/// face is right — that is the product layer's manifest (phimint
+/// subagents.rs).
+#[tokio::test(flavor = "multi_thread")]
+async fn per_kind_whitelist_converges_the_face() {
+    let whitelist = std::collections::BTreeMap::from([(
+        "read_only".to_string(),
+        std::collections::BTreeSet::from(["read_file".to_string()]),
+    )]);
+    let config = MultiAgentConfig {
+        child_tool_whitelist: whitelist,
+        ..MultiAgentConfig::enabled()
+    };
+    let ma = Arc::new(MultiAgentRuntime::new(
+        config,
+        Arc::new(StreamingStub),
+        vec![
+            Arc::new(NoopReadFileTool) as Arc<dyn Tool>,
+            Arc::new(NoopDecomposeTool) as Arc<dyn Tool>,
+        ],
+        tokio_util::sync::CancellationToken::new(),
+        None,
+        agent_base::Language::En,
+        None,
+        None,
+    ));
+    let spawned = ma
+        .spawn_child_with_history(
+            "w",
+            "prompt".to_string(),
+            false,
+            None,
+            None,
+            Some(crate::multi_agent::capability::ChildToolCapability::ReadOnly),
+            &agent_base::SessionId::new(1),
+            None,
+        )
+        .await
+        .expect("spawn");
+    assert_eq!(
+        spawned.registered_tools,
+        std::collections::BTreeSet::from(["read_file".to_string()]),
+        "the kind's positive face wins — decompose is NOT excluded anywhere, \
+         the face simply does not list it"
+    );
+}

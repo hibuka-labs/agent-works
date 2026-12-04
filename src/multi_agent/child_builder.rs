@@ -177,7 +177,7 @@ impl ChildBuilder {
         };
         let spawned = self
             .runtime
-            .spawn_with_config_forked(name, self.draft, parent_messages, None)
+            .spawn_with_config_forked(name, self.draft, parent_messages, None, None)
             .await?;
         Ok(ChildHandle::new(
             Arc::clone(&self.runtime),

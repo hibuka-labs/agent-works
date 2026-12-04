@@ -239,6 +239,17 @@ pub struct MultiAgentConfig {
     /// concurrency, per-task timeout). All `None` by default — behaviour
     /// unchanged unless a knob is explicitly set (see [`ControlConfig`]).
     pub control: ControlConfig,
+
+    /// Per-kind child tool whitelist (claw-code `allowed_tools_for_subagent`
+    /// form, D 域 #17): capability label (`"read_only"`, `"write"`,
+    /// `"preset:coder"`, …) → the positive tool face that kind of spawn may
+    /// hold. When a label has an entry it replaces both the framework preset's
+    /// built-in whitelist and the loose "all minus excluded" face, and the
+    /// §5.4 post-whitelist validation runs against it.
+    ///
+    /// Empty (default) = behaviour unchanged: the capability layer's
+    /// exclusion/exemption rules decide the face exactly as before.
+    pub child_tool_whitelist: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
 }
 
 impl Default for MultiAgentConfig {
@@ -256,6 +267,7 @@ impl Default for MultiAgentConfig {
             child_max_tool_output_chars: None,
             child_tool_output_withhold_threshold: None,
             control: ControlConfig::default(),
+            child_tool_whitelist: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -284,6 +296,7 @@ impl MultiAgentConfig {
             child_max_tool_output_chars: None,
             child_tool_output_withhold_threshold: None,
             control: ControlConfig::default(),
+            child_tool_whitelist: std::collections::BTreeMap::new(),
         }
     }
 }

@@ -89,6 +89,7 @@ async fn write_capability_child_registers_write_file() {
             true,
             Some(&ChildToolCapability::Write),
             "root/test",
+            None,
         )
         .await
         .expect("spawn builds");
@@ -118,6 +119,7 @@ async fn default_spawn_child_never_registers_write_tools() {
             true,
             Some(&ChildToolCapability::ReadOnly),
             "root/test",
+            None,
         )
         .await
         .expect("spawn builds");
@@ -141,7 +143,7 @@ async fn legacy_path_still_excludes_by_table() {
         ..Default::default()
     };
     let (_child, registered, _res) = ma
-        .build_child_runtime_with_config(&config, true, None, "root/test")
+        .build_child_runtime_with_config(&config, true, None, "root/test", None)
         .await
         .expect("spawn builds");
     assert!(
@@ -197,6 +199,7 @@ async fn spawn_echo_carries_registered_and_degradation() {
             None,
             Some(ChildToolCapability::Write),
             &agent_base::SessionId::new(1),
+            None,
         )
         .await
         .unwrap();
@@ -218,6 +221,7 @@ async fn spawn_echo_carries_registered_and_degradation() {
             None,
             Some(ChildToolCapability::Write),
             &agent_base::SessionId::new(1),
+            None,
         )
         .await
         .unwrap();
@@ -244,6 +248,7 @@ async fn list_agents_echoes_spawned_tools_and_close_clears_them() {
             None,
             Some(ChildToolCapability::Write),
             &agent_base::SessionId::new(1),
+            None,
         )
         .await
         .unwrap();
@@ -287,6 +292,7 @@ async fn read_only_spawn_leaves_no_spawned_tools_echo() {
             None,
             Some(ChildToolCapability::ReadOnly),
             &agent_base::SessionId::new(1),
+            None,
         )
         .await
         .unwrap();

@@ -125,7 +125,7 @@ async fn child_gets_a_wrap_up_nudge_near_the_turn_cap() {
         ..Default::default()
     };
     let (child, _tools, _res) = ma
-        .build_child_runtime_with_config(&config, true, None, "root/test")
+        .build_child_runtime_with_config(&config, true, None, "root/test", None)
         .await
         .expect("build child runtime");
 

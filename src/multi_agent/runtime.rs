@@ -130,6 +130,12 @@ pub struct MultiAgentRuntime {
     /// [`MultiAgentConfig::child_tool_output_withhold_threshold`]).
     child_tool_output_withhold_threshold: Option<usize>,
 
+    /// Per-kind child tool whitelist (see
+    /// [`MultiAgentConfig::child_tool_whitelist`], D 域 #17): capability
+    /// label → the positive face that spawn kind may hold. Empty = the
+    /// exclusion/exemption rules decide, unchanged.
+    child_tool_whitelist: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+
     /// Deployment autonomy mode (design §7.5). Drives the `Manual`
     /// three-layer expansion in `spawn_permission`, the per-child
     /// `capability::read_only_nudge` gate (both in `build`), and
@@ -211,6 +217,7 @@ impl MultiAgentRuntime {
         let child_reasoning_effort = config.child_reasoning_effort.clone();
         let child_read_only = config.child_read_only;
         let allow_child_write = config.allow_child_write;
+        let child_tool_whitelist = config.child_tool_whitelist.clone();
         let write_gate = Arc::new(super::write_gate::WorkspaceWriteGate::new());
         let write_gate_enabled = config.control.child_write_gate;
         let spawned_tools: Arc<Mutex<HashMap<String, Vec<String>>>> =
@@ -243,6 +250,7 @@ impl MultiAgentRuntime {
             child_fork_history,
             child_max_tool_output_chars,
             child_tool_output_withhold_threshold,
+            child_tool_whitelist,
             autonomy,
             write_tools,
             task_timeout,

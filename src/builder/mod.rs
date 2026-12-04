@@ -293,6 +293,18 @@ impl AgentBuilder {
         self
     }
 
+    /// The business-tool roster registered so far, by name. This is exactly
+    /// the list children inherit (`MultiAgentRuntime`'s `business_tools`
+    /// snapshot) — the per-kind whitelist manifest (D 域 #17) is computed
+    /// from it, so the manifest can neither name a phantom nor miss a
+    /// resident. Call after the last `register_tool*` and before `build`.
+    pub fn business_tool_names(&self) -> Vec<String> {
+        self.business_tools
+            .iter()
+            .map(|t| t.name().to_string())
+            .collect()
+    }
+
     /// Share the session's tool-activation set with the engine. A product that
     /// registers `ActivateTool` must hand that tool this same set, or openings
     /// land somewhere the engine never reads.

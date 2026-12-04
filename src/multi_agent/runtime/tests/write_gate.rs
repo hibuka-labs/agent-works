@@ -84,11 +84,11 @@ async fn gated_tool_wraps_write_file_on_spawned_children() {
         ..Default::default()
     };
     let (child_a, _reg, _res) = ma
-        .build_child_runtime_with_config(&config, true, Some(&ChildToolCapability::Write), "root/a")
+        .build_child_runtime_with_config(&config, true, Some(&ChildToolCapability::Write), "root/a", None)
         .await
         .unwrap();
     let (child_b, _reg, _res) = ma
-        .build_child_runtime_with_config(&config, true, Some(&ChildToolCapability::Write), "root/b")
+        .build_child_runtime_with_config(&config, true, Some(&ChildToolCapability::Write), "root/b", None)
         .await
         .unwrap();
     // Each child runtime holds its own write_file registration (at the name
@@ -117,7 +117,7 @@ async fn gate_disabled_still_spawns_write_children() {
         ..Default::default()
     };
     let (_child, registered, _res) = ma
-        .build_child_runtime_with_config(&config, true, Some(&ChildToolCapability::Write), "root/a")
+        .build_child_runtime_with_config(&config, true, Some(&ChildToolCapability::Write), "root/a", None)
         .await
         .unwrap();
     assert!(registered.contains("write_file"));
@@ -138,6 +138,7 @@ async fn close_releases_gate_claims() {
             None,
             None, // capability slot (Task 6's new signature; the legacy path passes None)
             &agent_base::SessionId::new(1),
+            None,
         )
         .await
         .unwrap();
@@ -206,6 +207,7 @@ async fn task_completion_releases_gate_claims() {
             None,
             Some(ChildToolCapability::Write),
             &agent_base::SessionId::new(1),
+            None,
         )
         .await
         .unwrap();

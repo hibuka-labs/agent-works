@@ -12,6 +12,7 @@
 use super::*;
 use crate::multi_agent::capability::{CapabilityResolution, ChildToolCapability};
 use crate::multi_agent::registry::{AgentStatus, ResultKind};
+use crate::multi_agent::worktree::{self, WorktreeHandle};
 
 impl MultiAgentRuntime {
     /// Spawn a child agent at the given path with a specific system prompt.
@@ -44,7 +45,7 @@ impl MultiAgentRuntime {
             ..Default::default()
         };
         let prepared = self
-            .spawn_inner(name, depth, &config, parent_messages, None)
+            .spawn_inner(name, depth, &config, parent_messages, None, None)
             .await
             // Legacy error strings preserved byte-for-byte: `ConfigError`
             // wraps the plain SpawnError / "mailbox already exists" /
@@ -77,6 +78,7 @@ impl MultiAgentRuntime {
         config: &ChildConfig,
         parent_messages: Vec<agent_base::ChatMessage>,
         capability: Option<&ChildToolCapability>,
+        worktree: Option<WorktreeHandle>,
     ) -> Result<PreparedChild, AgentError> {
         // 1. Rollout budget gate (§5.4 gate 1 / §7.2): taken ahead of
         // everything else so a rejection has nothing to roll back — the
@@ -168,6 +170,7 @@ impl MultiAgentRuntime {
                 self.spawn_permission(config.full_permission),
                 capability,
                 &path.to_string(),
+                worktree.as_ref().map(|w| w.worktree_dir()),
             )
             .await
             .map_err(|e| {
@@ -221,6 +224,7 @@ impl MultiAgentRuntime {
             generation,
             recycled,
             renamed_from,
+            worktree,
         })
     }
 
@@ -297,6 +301,7 @@ impl MultiAgentRuntime {
             generation,
             recycled: _recycled,
             renamed_from: _renamed_from,
+            worktree,
         } = prepared;
 
         let task_timeout = self.task_timeout;
@@ -331,6 +336,7 @@ impl MultiAgentRuntime {
                 child_cancel,
                 task_timeout,
                 write_gate_for_loop,
+                worktree,
             )
             .await;
         });
@@ -370,6 +376,7 @@ impl MultiAgentRuntime {
         model: Option<String>,
         capability: Option<ChildToolCapability>,
         parent_session_id: &SessionId,
+        worktree: Option<WorktreeHandle>,
     ) -> Result<SpawnEcho, String> {
         let parent_messages = self
             .resolve_fork_history(fork_history, parent_session_id)
@@ -380,7 +387,7 @@ impl MultiAgentRuntime {
             model,
             ..Default::default()
         };
-        self.spawn_with_config_forked(name.to_string(), config, parent_messages, capability)
+        self.spawn_with_config_forked(name.to_string(), config, parent_messages, capability, worktree)
             .await
             // Legacy error strings preserved byte-for-byte (see spawn_child).
             .map_err(|e| match e {
@@ -414,7 +421,7 @@ impl MultiAgentRuntime {
         name: String,
         config: ChildConfig,
     ) -> Result<SpawnedChild, AgentError> {
-        self.spawn_with_config_forked(name, config, Vec::new(), None)
+        self.spawn_with_config_forked(name, config, Vec::new(), None, None)
             .await
     }
 
@@ -441,6 +448,7 @@ impl MultiAgentRuntime {
         config: ChildConfig,
         parent_messages: Vec<agent_base::ChatMessage>,
         capability: Option<ChildToolCapability>,
+        worktree: Option<WorktreeHandle>,
     ) -> Result<SpawnedChild, AgentError> {
         // Required-field check (runtime, fail-fast — §5.1).
         if config.system_prompt.as_deref().unwrap_or("").is_empty() {
@@ -453,7 +461,7 @@ impl MultiAgentRuntime {
         // always a direct child of root. The *actual* registered tool set is
         // echoed in `SpawnedChild::spawned_tools`.
         let prepared = self
-            .spawn_inner(&name, 1, &config, parent_messages, capability.as_ref())
+            .spawn_inner(&name, 1, &config, parent_messages, capability.as_ref(), worktree)
             .await?;
 
         let path = prepared.path.clone();
@@ -523,6 +531,11 @@ struct PreparedChild {
     /// The name this spawn ended up with when the requested one was taken
     /// by a live predecessor (echoed to the parent agent).
     renamed_from: Option<String>,
+    /// This child's detached worktree (D 域 #19 isolation). `None` = the
+    /// shared working tree (default, behaviour unchanged). The handle's
+    /// `Drop` is the teardown: it rides the child loop's future, so every
+    /// exit path — task end, cancel, panic unwind — takes the worktree down.
+    worktree: Option<WorktreeHandle>,
 }
 
 /// Result of [`MultiAgentRuntime::spawn_with_config`] (design §5.4).
@@ -760,6 +773,7 @@ async fn run_child_loop(
     child_cancel: CancellationToken,
     task_timeout: Option<Duration>,
     write_gate: Arc<crate::multi_agent::write_gate::WorkspaceWriteGate>,
+    worktree: Option<WorktreeHandle>,
 ) {
     let mut task_rx = child_mailbox.task_rx;
 
@@ -844,6 +858,22 @@ async fn run_child_loop(
                             task_timeout,
                         )
                         .await;
+
+                        // Task wrap-up (D 域 #19): a worktree child's
+                        // production is collected at the task's end, landed at
+                        // the root when the task ended Ok (conflicts ride the
+                        // receipt, never a hard merge), and the receipt
+                        // section rides the result text either way. Runs
+                        // before the Done-before-post pair below and leaves
+                        // its ordering untouched.
+                        let result_text = match &worktree {
+                            Some(handle) => worktree::wrap_up_task(
+                                handle,
+                                matches!(&status, MailboxStatus::Ok),
+                                result_text,
+                            ),
+                            None => result_text,
+                        };
 
                         // Fact before post: the watcher wakes on this
                         // post's seq bump and must see `in_flight` already
