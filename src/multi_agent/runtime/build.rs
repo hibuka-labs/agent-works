@@ -359,6 +359,30 @@ impl MultiAgentRuntime {
             builder = builder.error_recovery(recovery.clone());
         }
 
+        // Children run under a real degeneracy guard. Without one the engine
+        // falls back to `NoopGuard`, which fails a reasoning-only turn on
+        // sight ("model produced only reasoning, no output") — no nudge, no
+        // strikes, the whole task discarded mid-legitimate-work (sessions
+        // 20261122_c2c1e323 and 20261202_95aeb562 each lost two sub-agent
+        // tasks that way). `DefaultGuard` gives children the patience ladder
+        // the host builder injects (nudge → strikes → fail) plus the
+        // silent-retry integrity gate.
+        //
+        // Degeneracy scenes only: the LLM completion judge and the
+        // short-response nudge are OFF. A child's completeness is judged by
+        // its parent against the task (the receipt), and both of those scenes
+        // are unbounded without a judge — a model that keeps answering short
+        // would be nudged until the turn cap. With them off, every guard
+        // decision here is strike-bounded (≤3 turns), so the guard can never
+        // spend the child's budget policing prose.
+        builder = builder.guard(crate::guard::DefaultGuard::new(
+            crate::guard::DefaultGuardConfig {
+                use_llm_judge: false,
+                detect_short_response: false,
+                ..crate::guard::DefaultGuardConfig::default()
+            },
+        ));
+
         let child = builder.build()?;
 
         // Set model override from ChildConfig.model if specified.
