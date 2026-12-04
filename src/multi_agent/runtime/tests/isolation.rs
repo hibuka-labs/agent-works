@@ -132,9 +132,19 @@ impl Tool for RecordFixtureTool {
     }
 }
 
-/// Emits one queued tool call per request until the queue runs dry, then
-/// plain text — drives N children through N deterministic writes even though
-/// they share one provider instance.
+/// Emits one queued tool call per REQUEST, then plain text.
+///
+/// The queue is drained by the request's own turn, not by a global counter:
+/// a request whose history already carries a tool result is the second turn
+/// (the tool has run), so it gets text and the child ends. Only a request
+/// with no tool result yet is the child's FIRST turn, and only those take a
+/// queued call.
+///
+/// The distinction matters because the children share one provider instance.
+/// A global FIFO handed the first child both queued calls whenever it
+/// happened to reach its second turn before the other child started — the
+/// other child then wrote nothing, and the "the two children never stomp
+/// each other" claim was a race, not a fact.
 struct QueuedCallsStub {
     tool: &'static str,
     calls: Mutex<VecDeque<String>>,
@@ -153,9 +163,19 @@ impl QueuedCallsStub {
 impl agent_base::llm_trait::LlmProvider for QueuedCallsStub {
     async fn stream(
         &self,
-        _request: agent_base::llm_trait::ChatRequest,
+        request: agent_base::llm_trait::ChatRequest,
     ) -> Result<agent_base::llm_trait::ChatStream, agent_base::llm_trait::LlmError> {
-        let next = self.calls.lock().unwrap().pop_front();
+        // A tool result in the history means this is the turn AFTER the tool
+        // ran — the child's final answer, not another call.
+        let already_ran_a_tool = request
+            .messages
+            .iter()
+            .any(|m| matches!(m, agent_base::llm_trait::ChatMessage::Tool { .. }));
+        let next = if already_ran_a_tool {
+            None
+        } else {
+            self.calls.lock().unwrap().pop_front()
+        };
         let chunks: Vec<Result<agent_base::StreamChunk, agent_base::llm_trait::LlmError>> =
             match next {
                 Some(arguments) => vec![

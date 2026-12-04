@@ -57,13 +57,22 @@ fn read_normalized(path: &Path) -> String {
 
 /// Does `git worktree list` name this worktree?
 ///
-/// The comparison normalizes the separator: git prints the path in the
-/// platform's own form, and a substring match on the raw string misses it
-/// whenever the two spellings differ (Windows: `C:\tmp\...` vs `C:/tmp/...`).
+/// The match is on the worktree's DIRECTORY NAME, not its full path: git
+/// prints the path in its own normalized form (macOS resolves `/var` to
+/// `/private/var`; Windows spells it its own way), so a full-path comparison
+/// misses a worktree that is registered perfectly well. The name is unique
+/// per worktree — it carries the label, the pid and a sequence number — so
+/// naming it is the same fact as naming the worktree.
 fn worktree_list_mentions(list: &str, wt: &Path) -> bool {
-    let want = wt.to_string_lossy().replace('\\', "/");
-    list.lines()
-        .any(|line| line.replace('\\', "/").contains(&want))
+    let Some(name) = wt.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    list.lines().any(|line| {
+        line.split_whitespace()
+            .next()
+            .and_then(|p| p.rsplit(['/', '\\']).next())
+            == Some(name)
+    })
 }
 
 // ── Group 1: git root discovery + worktree lifecycle ────────────────────────
