@@ -18,6 +18,11 @@ fn git(dir: &Path, args: &[&str]) -> String {
             "user.name=phimint-test",
             "-c",
             "user.email=phimint@test.invalid",
+            // The fixture's bytes are the contract: without this, a Windows
+            // runner's autocrlf turns "base\n" into "base\r\n" and every
+            // content assertion becomes a platform accident.
+            "-c",
+            "core.autocrlf=false",
         ])
         .args(args)
         .output()
@@ -38,6 +43,27 @@ fn repo_with_commit() -> TempDir {
     git(tmp.path(), &["add", "-A"]);
     git(tmp.path(), &["commit", "-q", "-m", "base"]);
     tmp
+}
+
+/// Read a file with the line endings normalized.
+///
+/// The contract under test is the CONTENT, not the platform's newline
+/// spelling, so the comparison normalizes.
+fn read_normalized(path: &Path) -> String {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n")
+}
+
+/// Does `git worktree list` name this worktree?
+///
+/// The comparison normalizes the separator: git prints the path in the
+/// platform's own form, and a substring match on the raw string misses it
+/// whenever the two spellings differ (Windows: `C:\tmp\...` vs `C:/tmp/...`).
+fn worktree_list_mentions(list: &str, wt: &Path) -> bool {
+    let want = wt.to_string_lossy().replace('\\', "/");
+    list.lines()
+        .any(|line| line.replace('\\', "/").contains(&want))
 }
 
 // ── Group 1: git root discovery + worktree lifecycle ────────────────────────
@@ -62,14 +88,14 @@ fn create_installs_a_detached_worktree_and_remove_takes_it_down() {
         "claurst's form is a DETACHED worktree"
     );
     assert!(
-        git(repo.path(), &["worktree", "list"]).contains(&wt.to_string_lossy().to_string()),
+        worktree_list_mentions(&git(repo.path(), &["worktree", "list"]), &wt),
         "the worktree must be registered with the repo"
     );
 
     handle.remove();
     assert!(!wt.exists(), "remove must take the directory down");
     assert!(
-        !git(repo.path(), &["worktree", "list"]).contains(&wt.to_string_lossy().to_string()),
+        !worktree_list_mentions(&git(repo.path(), &["worktree", "list"]), &wt),
         "remove must unregister the worktree"
     );
     // Idempotent: a second remove is a no-op, not a panic.
@@ -254,13 +280,10 @@ fn apply_clean_patch_lands_in_root() {
         outcome.patch
     );
     assert_eq!(
-        std::fs::read_to_string(repo.path().join("file.txt")).unwrap(),
+        read_normalized(&repo.path().join("file.txt")),
         "child's version\n"
     );
-    assert_eq!(
-        std::fs::read_to_string(repo.path().join("new-file.md")).unwrap(),
-        "hello\n"
-    );
+    assert_eq!(read_normalized(&repo.path().join("new-file.md")), "hello\n");
 }
 
 /// Value: protects=不硬合 — a conflicting patch must land NOTHING (the whole

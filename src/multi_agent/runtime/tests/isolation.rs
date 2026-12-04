@@ -11,6 +11,18 @@ use std::sync::Mutex;
 use super::*;
 use crate::multi_agent::worktree::WorktreeHandle;
 
+/// Read a file with the line endings normalized.
+///
+/// The fixture pins `core.autocrlf=false`, but a checkout can still carry the
+/// host's endings (a Windows runner's git config, a file written outside the
+/// fixture). The contract under test is the CONTENT, not the platform's
+/// newline spelling, so the comparison normalizes.
+fn read_normalized(path: &std::path::Path) -> String {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n")
+}
+
 /// A one-commit checkout fixture (the git layer's playground).
 fn repo_with_commit() -> tempfile::TempDir {
     let tmp = tempfile::TempDir::new().unwrap();
@@ -23,6 +35,11 @@ fn repo_with_commit() -> tempfile::TempDir {
                 "user.name=phimint-test",
                 "-c",
                 "user.email=phimint@test.invalid",
+                // The fixture's bytes are the contract: without this, a Windows
+                // runner's autocrlf rewrites the line endings and every
+                // content assertion becomes a platform accident.
+                "-c",
+                "core.autocrlf=false",
             ])
             .args(args)
             .output()
@@ -248,7 +265,7 @@ async fn worktree_child_lands_its_production_at_the_root() {
     assert!(receipt.contains("status=\"applied\""), "{receipt}");
     assert!(receipt.contains("new.txt"), "{receipt}");
     assert_eq!(
-        std::fs::read_to_string(repo.path().join("new.txt")).unwrap(),
+        read_normalized(&repo.path().join("new.txt")),
         "hello",
         "the patch must land at the root"
     );
@@ -289,7 +306,7 @@ async fn conflicting_production_rides_the_receipt_un_applied() {
         "产出不丢: the child's production rides the receipt: {receipt}"
     );
     assert_eq!(
-        std::fs::read_to_string(repo.path().join("new.txt")).unwrap(),
+        read_normalized(&repo.path().join("new.txt")),
         "root's\n",
         "all-or-nothing: a conflict never hard-merges"
     );
@@ -331,8 +348,8 @@ async fn parallel_children_same_file_never_stomp_each_other() {
     let r2 = ma.wait_for_result(Some(&p2), 10_000).await;
 
     // 不互踩: each tree holds exactly its own version.
-    let one = std::fs::read_to_string(wt1.join("same.txt")).unwrap_or_default();
-    let two = std::fs::read_to_string(wt2.join("same.txt")).unwrap_or_default();
+    let one = read_normalized(&wt1.join("same.txt"));
+    let two = read_normalized(&wt2.join("same.txt"));
     let mut got = [one.as_str(), two.as_str()];
     got.sort();
     assert_eq!(

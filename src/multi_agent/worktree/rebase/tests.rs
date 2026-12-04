@@ -68,7 +68,8 @@ async fn relative_paths_rebase_and_absolutes_pass_through() {
         schema: opt_string_schema("path"),
         seen: Mutex::new(Vec::new()),
     });
-    let tool = RebaseTool::new(inner.clone(), std::path::PathBuf::from("/wt"));
+    let worktree = std::path::PathBuf::from("/wt");
+    let tool = RebaseTool::new(inner.clone(), worktree.clone());
 
     tool.call(&serde_json::json!({"path": "src/a.rs"}), &ctx())
         .await
@@ -81,7 +82,7 @@ async fn relative_paths_rebase_and_absolutes_pass_through() {
     let seen = inner.seen.lock().unwrap();
     assert_eq!(
         seen[0]["path"],
-        serde_json::json!("/wt/src/a.rs"),
+        serde_json::json!(worktree.join("src/a.rs").to_string_lossy()),
         "relative joins the worktree"
     );
     assert_eq!(
@@ -91,7 +92,7 @@ async fn relative_paths_rebase_and_absolutes_pass_through() {
     );
     assert_eq!(
         seen[2]["path"],
-        serde_json::json!("/wt"),
+        serde_json::json!(worktree.to_string_lossy()),
         "an absent OPTIONAL path defaults to the worktree, not the parent workspace"
     );
 }
@@ -108,7 +109,8 @@ async fn working_dir_rebases_and_defaults_to_the_worktree() {
         schema: opt_string_schema("working_dir"),
         seen: Mutex::new(Vec::new()),
     });
-    let tool = RebaseTool::new(inner.clone(), std::path::PathBuf::from("/wt"));
+    let worktree = std::path::PathBuf::from("/wt");
+    let tool = RebaseTool::new(inner.clone(), worktree.clone());
 
     tool.call(&serde_json::json!({}), &ctx()).await.unwrap();
     tool.call(&serde_json::json!({"working_dir": "sub"}), &ctx())
@@ -119,8 +121,14 @@ async fn working_dir_rebases_and_defaults_to_the_worktree() {
         .unwrap();
 
     let seen = inner.seen.lock().unwrap();
-    assert_eq!(seen[0]["working_dir"], serde_json::json!("/wt"));
-    assert_eq!(seen[1]["working_dir"], serde_json::json!("/wt/sub"));
+    assert_eq!(
+        seen[0]["working_dir"],
+        serde_json::json!(worktree.to_string_lossy())
+    );
+    assert_eq!(
+        seen[1]["working_dir"],
+        serde_json::json!(worktree.join("sub").to_string_lossy())
+    );
     assert_eq!(seen[2]["working_dir"], serde_json::json!("/srv/other"));
 }
 
@@ -135,7 +143,8 @@ async fn required_paths_rebase_but_are_never_invented() {
         schema: required_string_schema("path"),
         seen: Mutex::new(Vec::new()),
     });
-    let tool = RebaseTool::new(inner.clone(), std::path::PathBuf::from("/wt"));
+    let worktree = std::path::PathBuf::from("/wt");
+    let tool = RebaseTool::new(inner.clone(), worktree.clone());
 
     tool.call(
         &serde_json::json!({"path": "notes.md", "content": "hi"}),
@@ -148,7 +157,10 @@ async fn required_paths_rebase_but_are_never_invented() {
         .unwrap();
 
     let seen = inner.seen.lock().unwrap();
-    assert_eq!(seen[0]["path"], serde_json::json!("/wt/notes.md"));
+    assert_eq!(
+        seen[0]["path"],
+        serde_json::json!(worktree.join("notes.md").to_string_lossy())
+    );
     assert!(
         seen[1].get("path").is_none(),
         "a REQUIRED path is never invented: {:?}",
