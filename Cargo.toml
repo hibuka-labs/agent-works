@@ -1,6 +1,6 @@
 [package]
 name = "agent-works"
-version = "0.17.0"
+version = "0.17.1"
 edition = "2024"
 description = "Batteries-included Agent toolbox built on agent-base"
 license = "MIT OR Apache-2.0"
@@ -40,10 +40,10 @@ full = ["mcp", "skill", "cli", "prompt_skill", "yaml_skill", "hot-reload", "focu
 fuzzing = ["mcp", "skill", "prompt_skill", "multi_agent"]
 
 [dependencies]
-agent-base = { version = "0.16.1" }
+agent-base = { version = "0.16.1" , path = "../agent-base"}
 # Shared capability vocabulary (phi-cap): one set of types for every shape
 # that declares capabilities — plugins and capability packs alike.
-phi-cap = { version = "0.1.0", features = ["serde"] }
+phi-cap = { version = "0.1.0", features = ["serde"] , path = "../phi-cap"}
 async-trait = "0.1"
 dyn-clone = "1"
 futures-core = "0.3"
@@ -73,8 +73,8 @@ sha2 = "0.10"
 
 # code-exec（`code_cell` 工具）：引擎 + 命名空间契约。能力包刻意不拉进来——
 # 装配在挂接层/应用层（sdk-assembly §9.3，三条禁令）。
-codexec = { version = "0.2.1", optional = true }
-phi-ns = { version = "0.1.0", optional = true }
+codexec = { version = "0.2.1", optional = true , path = "../codexec"}
+phi-ns = { version = "0.1.0", optional = true , path = "../phi-ns"}
 # 图片事件 → Content::Image 的字节编码（phi-ns 同 minor）
 base64 = { version = "0.23", optional = true }
 # Model-facing image budget: a large PNG screenshot is transcoded to JPEG at
@@ -110,12 +110,12 @@ http-body-util = "0.1"
 # P2/P3 acceptance (sdk-assembly §10): the assembled stack — codexec with the
 # real `b.*` / `desk.*` / `m.*` packs — lives in the挂接层 (§9.3), never inside
 # the engine or the pack. phi-tools is here to measure Path A of the 并存对账.
-codexec = { version = "0.2.1" }
-phi-ns = { version = "0.1.0" }
-phi-ns-browser = { version = "0.1.0" }
-phi-ns-desktop = { version = "0.1.0" }
-phi-ns-mobile = { version = "0.1.0" }
-phi-tools = { version = "0.11.0", features = ["browser"] }
+codexec = { version = "0.2.1" , path = "../codexec"}
+phi-ns = { version = "0.1.0" , path = "../phi-ns"}
+phi-ns-browser = { version = "0.1.0" , path = "../phi-ns-browser"}
+phi-ns-desktop = { version = "0.1.0" , path = "../phi-ns-desktop"}
+phi-ns-mobile = { version = "0.1.0" , path = "../phi-ns-mobile"}
+phi-tools = { version = "0.11.0", features = ["browser"] , path = "../phi-tools"}
 tiktoken-rs = "0.12"
 
 # M2 acceptance through the agent Tool seam (runs with --features code-exec)
@@ -151,3 +151,18 @@ required-features = ["mcp"]
 name = "multi_agent"
 required-features = ["multi_agent"]
 
+# LOCAL DEV ONLY — DO NOT COMMIT
+# The release script strips this section (publish resolves from crates.io).
+# Restored after each release so the sibling checkouts stay visible: a local
+# change in a family crate must reach phimint without a publish.
+[patch.crates-io]
+llm-trait = { path = "../llm-providers/llm-trait" }
+llm-unified = { path = "../llm-providers" }
+agent-base = { path = "../agent-base" }
+phi-cap = { path = "../phi-cap" }
+codexec = { path = "../codexec" }
+phi-ns = { path = "../phi-ns" }
+phi-ns-browser = { path = "../phi-ns-browser" }
+phi-ns-desktop = { path = "../phi-ns-desktop" }
+phi-ns-mobile = { path = "../phi-ns-mobile" }
+phi-tools = { path = "../phi-tools" }

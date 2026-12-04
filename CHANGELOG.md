@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-04
+
+### Added
+
+- **A spawn kind can name its own tool face.** `child_tool_whitelist` maps a
+  capability label (`"read_only"`, `"write"`, `"preset:coder"`, …) to the
+  positive tool face that kind of spawn may hold. When a label has an entry it
+  replaces both the framework preset's built-in whitelist and the loose "all
+  minus excluded" face, and the §5.4 post-whitelist validation runs against
+  it.
+
+  The builder exposes the business-tool roster it has registered so far
+  (`business_tool_names`). That roster IS the list children inherit, so the
+  manifest for a kind can neither name a phantom tool nor miss a resident one.
+
+  Empty (the default) leaves behaviour exactly as before — the capability
+  layer's exclusion/exemption rules still decide the face.
+
+- **A child can work in its own checkout.** The worktree layer does the git
+  work and the receipt carries the child's production back to the root, so two
+  children writing the same file name cannot step on each other.
+
+  A worktree is installed DETACHED (a branch-tracking tree would fight the
+  host checkout), and its removal both takes the directory down and
+  unregisters it from `.git/worktrees` — a leaked registration is repo
+  poisoning. The wrap-up path fails loud: if the collect step's git call
+  fails, the receipt says `status="error"` and keeps the child's report.
+  Silently dropping the work would fake a clean report while the child's work
+  dies with the worktree.
+
+### Changed
+
+- **Dependency requirements bumped.** `agent-base` 0.16.1 → 0.16.2, keeping
+  the family on a single version of the kernel.
+
 ## [0.17.0] - 2026-11-27
 
 ### Added
