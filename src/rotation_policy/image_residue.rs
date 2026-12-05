@@ -5,7 +5,7 @@
 //! these lines instead of the pixels. Pure text, no model call: the reset
 //! point sits on the turn's critical path and this strategy stays mechanical
 //! (no LLM calls, no I/O — see the module doc on [`super`]). Recovery is
-//! `read_image(path)` on a vision model.
+//! `view_image(path)` on a vision model.
 //!
 //! The `path="..."` fields come from the `<image name=N path="...">` labels
 //! the paste pipeline writes next to the picture (phi-agent-tui
@@ -35,7 +35,7 @@ pub fn image_residue_lines(old_messages: &[ChatMessage]) -> Vec<String> {
             extract_image_label_path(content).unwrap_or_else(|| "<path not recorded>".to_string());
         out.push(format!(
             "[an image attached earlier was rotated out of context — \
-             path={path}; call read_image(path) to re-inspect]"
+             path={path}; call view_image(path) to re-inspect]"
         ));
     }
     out
@@ -66,7 +66,7 @@ mod tests {
     }
 
     /// protects: the residue names the capture path from the label, so the
-    /// fresh window can route a later question to `read_image`. fails_when:
+    /// fresh window can route a later question to `view_image`. fails_when:
     /// the path is lost, or the line forgets the recovery verb.
     #[test]
     fn residue_names_the_path_from_the_label() {
@@ -81,7 +81,7 @@ mod tests {
             lines[0]
         );
         assert!(
-            lines[0].contains("read_image"),
+            lines[0].contains("view_image"),
             "the recovery verb must be named: {}",
             lines[0]
         );
@@ -158,7 +158,7 @@ mod tests {
                 saw_residue = true;
                 assert!(content.contains("/s/shot.png"), "the path must survive");
                 assert!(
-                    content.contains("read_image"),
+                    content.contains("view_image"),
                     "the recovery verb must be named"
                 );
             }

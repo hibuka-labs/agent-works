@@ -397,10 +397,10 @@ mod skill_tests {
     use serde_json::Value;
     use std::sync::Arc;
 
-    struct AddTool;
+    struct ToolRegister;
 
     #[async_trait]
-    impl Tool for AddTool {
+    impl Tool for ToolRegister {
         fn name(&self) -> &'static str {
             "add"
         }
@@ -443,7 +443,7 @@ mod skill_tests {
         }
 
         fn tools(&self) -> Vec<Arc<dyn Tool>> {
-            vec![Arc::new(AddTool)]
+            vec![Arc::new(ToolRegister)]
         }
     }
 
@@ -563,7 +563,7 @@ mod skill_tests {
         let llm = Arc::new(super::MockLlmClient::new(vec![]));
 
         let result = AgentBuilder::new(llm)
-            .register_tool(AddTool) // registers "add" directly
+            .register_tool(ToolRegister) // registers "add" directly
             .register_skill(MathSkill) // MathSkill also registers "add"
             .build();
 

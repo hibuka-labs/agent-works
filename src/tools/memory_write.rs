@@ -20,9 +20,17 @@ use crate::tools::session_ref;
 struct WriteArgs {
     name: String,
     description: String,
-    #[serde(rename = "type")]
+    /// Wire default for the optional `type` argument (design §2.4): the enum
+    /// classification is a nicety — `name`/`description`/`body` are the
+    /// memory itself.
+    #[serde(rename = "type", default = "default_memory_type")]
     memory_type: String,
     body: String,
+}
+
+/// What `type` resolves to when the caller omits it (design §2.4).
+fn default_memory_type() -> String {
+    "project".to_string()
 }
 
 /// Create or update a memory. See module docs for the validation contract.
@@ -78,14 +86,15 @@ impl Tool for MemoryWriteTool {
                 "type": {
                     "type": "string",
                     "enum": ["user", "feedback", "project", "reference"],
-                    "description": "user = who the user is; feedback = rules the user gave; project = ongoing work/status; reference = external pointers"
+                    "default": "project",
+                    "description": "user = who the user is; feedback = rules the user gave; project = ongoing work/status; reference = external pointers. Default: project."
                 },
                 "body": {
                     "type": "string",
                     "description": "free-form markdown body of the memory (use Why: / How to apply: sections and [[other-name]] links where helpful)"
                 }
             },
-            "required": ["name", "description", "type", "body"],
+            "required": ["name", "description", "body"],
             "additionalProperties": false
         })
     }
@@ -279,10 +288,23 @@ mod tests {
     fn schema_requires_all_fields_and_enums_type() {
         let schema = tool(&temp_store().1).schema();
         let required = schema["required"].as_array().unwrap();
-        assert_eq!(required.len(), 4);
+        // `type` is optional with a wire default (design §2.4): the required
+        // list is the three memory-body fields.
+        assert_eq!(required.len(), 3);
+        assert!(required.contains(&json!("name")));
+        assert!(required.contains(&json!("description")));
+        assert!(required.contains(&json!("body")));
+        assert!(
+            !required.contains(&json!("type")),
+            "`type` must be optional: {schema}"
+        );
         assert_eq!(
             schema["properties"]["name"]["pattern"],
             "^[a-z0-9][a-z0-9-]*$"
+        );
+        assert_eq!(
+            schema["properties"]["type"]["default"], "project",
+            "the schema must advertise the same default the runtime applies: {schema}"
         );
         let variants: Vec<_> = schema["properties"]["type"]["enum"]
             .as_array()
@@ -291,6 +313,33 @@ mod tests {
             .map(|v| v.as_str().unwrap())
             .collect();
         assert_eq!(variants, vec!["user", "feedback", "project", "reference"]);
+    }
+
+    /// Value: protects=the optional `type` path — omitting `type` writes a
+    /// `project` memory (the schema default and the serde default agree), so
+    /// the classification nicety never blocks a memory (design §2.4).
+    /// fails_when=omitting `type` errors, or the default lands as anything
+    /// but `project`. seam=runtime behavior; no_claim=that `project` is the
+    /// best default for every memory.
+    #[tokio::test]
+    async fn omitting_type_defaults_to_project() {
+        let (dir, store) = temp_store();
+        let out = tool(&store)
+            .call(
+                &json!({
+                    "name": "no-type",
+                    "description": "written without type",
+                    "body": "body"
+                }),
+                &ToolContext::for_test(),
+            )
+            .await
+            .unwrap();
+
+        let text = crate::tools::test_support::first_text(&out);
+        assert!(text.contains("created"), "{text}");
+        let raw = std::fs::read_to_string(dir.path().join("memory/no-type.md")).unwrap();
+        assert!(raw.contains("type: project"), "{raw}");
     }
 
     /// Value: protects=the wire failure contract the model reads — a limit

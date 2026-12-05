@@ -59,10 +59,10 @@ impl LlmProvider for MockLlmProvider {
     }
 }
 
-struct AddTool;
+struct ToolRegister;
 
 #[async_trait]
-impl Tool for AddTool {
+impl Tool for ToolRegister {
     fn name(&self) -> &'static str {
         "add"
     }
@@ -137,7 +137,7 @@ impl Skill for MathSkill {
     }
 
     fn tools(&self) -> Vec<Arc<dyn Tool>> {
-        vec![Arc::new(AddTool), Arc::new(SubtractTool)]
+        vec![Arc::new(ToolRegister), Arc::new(SubtractTool)]
     }
 }
 
