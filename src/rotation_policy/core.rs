@@ -240,36 +240,43 @@ impl TokenBudgetCore {
     /// Assemble the fresh window's message list: preserved system prompt +
     /// window info + hint slot + user trail + guidance + seed.
     ///
-    /// A hint slot large enough to push the fresh window past the hard
-    /// limit is dropped (with a warning) — the base must always fit.
-    /// Does NOT advance window state; call [`TokenBudgetCore::commit_reset`]
-    /// after the shell has archived and installed the list.
+    /// A hint strip that pushes the fresh window past the hard limit is
+    /// degraded **whole block by whole block** (sacrifice order: ledger →
+    /// artifact → notes → handoff → plan, see [`super::degrade`]), and is
+    /// dropped entirely only once that order is exhausted — the base must
+    /// always fit. Does NOT advance window state; call
+    /// [`TokenBudgetCore::commit_reset`] after the shell has archived and
+    /// installed the list.
     pub fn build_reset_messages(
         &self,
         old_messages: &[ChatMessage],
         hint: HintSlot,
         previous_window: usize,
     ) -> Vec<ChatMessage> {
-        let has_hint = !hint.is_empty();
-        let mut new_messages = self.assemble_window(old_messages, &hint, previous_window);
-
         // Defense in depth: the fresh window must fit under the hard limit.
         // With work-room semantics the base always does — unless an
-        // app-provided hint blew past it. Drop the hint rather than reset
-        // into another overflow.
-        let total = estimate_messages_tokens(&new_messages);
-        if total >= self.hard_limit() && has_hint {
+        // app-provided hint blew past it. Sacrifice whole blocks in order
+        // (never half a block) rather than resetting into another overflow.
+        let fit = super::degrade::fit_strip(hint, &mut |h| {
+            let total =
+                estimate_messages_tokens(&self.assemble_window(old_messages, h, previous_window));
+            total < self.hard_limit()
+        });
+        for key in &fit.dropped {
             tracing::warn!(
-                total,
+                dropped = key.as_str(),
                 hard_limit = self.hard_limit(),
-                "hint slot pushes the fresh window past the hard limit; \
-                 dropping the hint"
+                "hint strip over hard limit; block sacrificed"
             );
-            new_messages =
-                self.assemble_window(old_messages, &HintSlot::default(), previous_window);
         }
-
-        new_messages
+        if fit.exhausted {
+            tracing::warn!(
+                hard_limit = self.hard_limit(),
+                "hint strip over hard limit even after sacrifice; \
+                 dropping the hint entirely"
+            );
+        }
+        self.assemble_window(old_messages, &fit.hint, previous_window)
     }
 
     /// Advance the window state after a successful reset. Returns the new

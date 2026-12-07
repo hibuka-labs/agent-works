@@ -44,6 +44,7 @@
 
 mod config;
 mod core;
+pub mod degrade;
 pub mod image_residue;
 
 pub use config::{
@@ -52,4 +53,5 @@ pub use config::{
     build_reminder_message, token_budget_base_overhead,
 };
 pub use core::{TokenBudgetAction, TokenBudgetCore};
+pub use degrade::{SACRIFICE_ORDER, SlotKey, StripFit, drop_next, fit_strip};
 pub use image_residue::image_residue_lines;

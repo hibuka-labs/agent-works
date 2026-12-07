@@ -148,7 +148,9 @@ pub struct HintSlot {
     /// The model's own handoff note (`notes/thread_hint.md`), if it wrote one.
     pub handoff: Option<String>,
     /// The live plan state (`update_plan` objective + steps, verbatim). The
-    /// task's spine — carried uncapped and never evicted, unlike the ledger.
+    /// task's spine — never trimmed at entry level (unlike the ledger) and
+    /// the LAST block sacrificed at strip level (see [`super::degrade`]);
+    /// only the exhausted whole-strip drop removes it outright.
     pub plan: Option<String>,
     /// One-line index of what lives in the notes directory, so the model
     /// doesn't spend tool calls listing it (or reading a stale name).
