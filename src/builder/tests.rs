@@ -777,3 +777,16 @@ fn test_build_agent_instructions_prompt_skips_empty_files() {
     let prompt = build_agent_instructions_prompt(&[file]);
     assert!(prompt.is_none());
 }
+
+/// The product's TTFB knob rides the agent-works builder down to the engine.
+#[tokio::test]
+async fn llm_ttfb_timeout_forwards_to_the_engine() {
+    let runtime = AgentBuilder::new(make_client())
+        .llm_ttfb_timeout(std::time::Duration::from_secs(7))
+        .build()
+        .unwrap();
+    assert_eq!(
+        runtime.llm_engine().ttfb_timeout(),
+        std::time::Duration::from_secs(7)
+    );
+}

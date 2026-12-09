@@ -393,6 +393,16 @@ impl AgentBuilder {
         }
     }
 
+    /// First-byte deadline for LLM requests — the watchdog that turns a
+    /// silently stalled provider into a retryable error instead of a hung
+    /// session. Unset = the engine's `DEFAULT_TTFB_TIMEOUT`.
+    pub fn llm_ttfb_timeout(self, timeout: std::time::Duration) -> Self {
+        Self {
+            inner: self.inner.llm_ttfb_timeout(timeout),
+            ..self
+        }
+    }
+
     pub fn context_window(self, max_tokens: usize) -> Self {
         Self {
             inner: self.inner.context_window(max_tokens),
