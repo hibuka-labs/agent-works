@@ -293,7 +293,13 @@ impl TokenBudgetCore {
         hint: &HintSlot,
         previous_window: usize,
     ) -> Vec<ChatMessage> {
-        let current = self.state.current_window_id();
+        // The fresh window's id is the replaced one + 1 (what
+        // [`TokenBudgetCore::commit_reset`] will return). Deliberately NOT
+        // `state.current_window_id()`: the state still names the outgoing
+        // window until the shell commits, which happens only after this
+        // list is archived and installed — reading it here echoed
+        // "Previous 002 / Current 002" into session 20261209_5cc2e789.
+        let current = previous_window + 1;
         let mut messages = Vec::new();
         if let Some(system_prompt) = first_system_prompt(old_messages) {
             messages.push(system_prompt);
@@ -550,6 +556,21 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// The window info must name the *fresh* window as current. It is
+    /// assembled before [`TokenBudgetCore::commit_reset`] advances the
+    /// state, so `current_window_id()` still names the replaced window —
+    /// session 20261209_5cc2e789 shipped "Previous 002 / Current 002" at
+    /// the 2→3 boundary instead of "Previous 002 / Current 003".
+    #[test]
+    fn window_info_names_fresh_window_as_current() {
+        let core = core_with_sys_prompt();
+        let old = vec![ChatMessage::system("sys"), ChatMessage::user("hi")];
+        let msgs = core.build_reset_messages(&old, HintSlot::default(), 1);
+        assert!(matches!(&msgs[1], ChatMessage::System { content, .. }
+            if content.contains("Previous context window id: 001")
+                && content.contains("Current context window id: 002")));
     }
 
     #[test]
