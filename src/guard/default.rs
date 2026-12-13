@@ -1,7 +1,7 @@
 use agent_base::ProviderHandle;
 use agent_base::engine::react_loop_guard::{GuardCtx, GuardDecision, ReactLoopGuard};
-use agent_base::types::FinishReason;
 use agent_base::llm_trait::LlmProvider;
+use agent_base::types::FinishReason;
 use async_trait::async_trait;
 use std::sync::{Arc, Mutex};
 

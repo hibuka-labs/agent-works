@@ -406,7 +406,9 @@ async fn the_second_reasoning_only_strike_nudges_the_landing_not_the_generic_wor
     let landing = config.reasoning_only_grace_nudge.clone();
     let guard = DefaultGuard::new(config);
 
-    let first = guard.on_turn(&make_ctx(1, 0, false, true, false, false)).await;
+    let first = guard
+        .on_turn(&make_ctx(1, 0, false, true, false, false))
+        .await;
     let GuardDecision::Continue { nudge: Some(first) } = &first else {
         panic!("strike 1 → Continue with a nudge, got: {first:?}");
     };
@@ -415,14 +417,16 @@ async fn the_second_reasoning_only_strike_nudges_the_landing_not_the_generic_wor
         "strike 1 keeps the generic nudge (it recovers the run)"
     );
 
-    let second = guard.on_turn(&make_ctx(2, 0, false, true, false, false)).await;
-    let GuardDecision::Continue { nudge: Some(second) } = &second else {
+    let second = guard
+        .on_turn(&make_ctx(2, 0, false, true, false, false))
+        .await;
+    let GuardDecision::Continue {
+        nudge: Some(second),
+    } = &second
+    else {
         panic!("strike 2 → Continue with a nudge, got: {second:?}");
     };
-    assert_eq!(
-        second, &landing,
-        "strike 2 carries the landing nudge"
-    );
+    assert_eq!(second, &landing, "strike 2 carries the landing nudge");
     // The nudge names NO tool: not every task's deliverable is a file edit
     // (some want an answer, an explanation, a report), and the tool set
     // differs per face — naming a tool that is not on the wire teaches the
@@ -504,10 +508,7 @@ async fn a_truncated_turn_is_nudged_to_be_brief_not_charged_as_disobedience() {
     let GuardDecision::Continue { nudge: Some(nudge) } = &decision else {
         panic!("a truncated turn → Continue with a nudge, got: {decision:?}");
     };
-    assert_eq!(
-        nudge, &brief,
-        "a truncated turn carries the brief nudge"
-    );
+    assert_eq!(nudge, &brief, "a truncated turn carries the brief nudge");
     assert_ne!(
         nudge, &generic,
         "the truncation nudge must not be the generic 'stop thinking' one"
