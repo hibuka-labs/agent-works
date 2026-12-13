@@ -20,6 +20,7 @@ use super::config::HintSlot;
 /// One part of the hint strip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlotKey {
+    ResultDigest,
     Ledger,
     ArtifactIndex,
     NotesIndex,
@@ -31,6 +32,7 @@ impl SlotKey {
     /// Stable label for logs.
     pub fn as_str(self) -> &'static str {
         match self {
+            SlotKey::ResultDigest => "result_digest",
             SlotKey::Ledger => "ledger",
             SlotKey::ArtifactIndex => "artifact_index",
             SlotKey::NotesIndex => "notes_index",
@@ -40,9 +42,10 @@ impl SlotKey {
     }
 }
 
-/// Most expendable first. A `result_digest` slot joins the FRONT of this
-/// list when that layer lands (it is the largest, most re-derivable block).
-pub const SACRIFICE_ORDER: [SlotKey; 5] = [
+/// Most expendable first — `result_digest` leads (largest, most
+/// re-derivable: its bodies are one `history` call away).
+pub const SACRIFICE_ORDER: [SlotKey; 6] = [
+    SlotKey::ResultDigest,
     SlotKey::Ledger,
     SlotKey::ArtifactIndex,
     SlotKey::NotesIndex,
@@ -56,6 +59,7 @@ pub const SACRIFICE_ORDER: [SlotKey; 5] = [
 pub fn drop_next(hint: &mut HintSlot) -> Option<SlotKey> {
     for key in SACRIFICE_ORDER {
         let slot = match key {
+            SlotKey::ResultDigest => &mut hint.result_digest,
             SlotKey::Ledger => &mut hint.ledger,
             SlotKey::ArtifactIndex => &mut hint.artifact_index,
             SlotKey::NotesIndex => &mut hint.notes_index,
@@ -121,6 +125,7 @@ mod tests {
             plan: Some("PLAN".into()),
             notes_index: Some("NOTES".into()),
             artifact_index: Some("ARTIFACT".into()),
+            result_digest: Some("DIGEST".into()),
             ledger: Some("LEDGER".into()),
         }
     }
@@ -137,7 +142,14 @@ mod tests {
         }
         assert_eq!(
             order,
-            ["ledger", "artifact_index", "notes_index", "handoff", "plan"]
+            [
+                "result_digest",
+                "ledger",
+                "artifact_index",
+                "notes_index",
+                "handoff",
+                "plan"
+            ]
         );
         assert!(hint.is_empty());
     }
@@ -154,7 +166,7 @@ mod tests {
         let fit = fit_strip(hint, &mut |_| false);
         hint = fit.hint;
         drops += fit.dropped.len();
-        assert_eq!(drops, 5);
+        assert_eq!(drops, 6);
         assert!(fit.exhausted);
         assert!(hint.is_empty());
         assert_eq!(drop_next(&mut hint), None);
@@ -192,7 +204,7 @@ mod tests {
         });
         assert_eq!(
             fit.dropped.iter().map(|k| k.as_str()).collect::<Vec<_>>(),
-            ["ledger", "artifact_index", "notes_index"]
+            ["result_digest", "ledger", "artifact_index", "notes_index"]
         );
         assert!(!fit.exhausted);
         assert!(fit.hint.handoff.is_some());

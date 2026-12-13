@@ -265,13 +265,21 @@ async fn test_disable_thinking_strategy_already_disabled() {
     };
     let guard = DefaultGuard::new(config);
 
-    // Thinking already disabled but still reasoning-only → Fail
+    // Thinking already disabled but still reasoning-only → the endpoint ignores
+    // thinking-disable (MiniMax-M3.1-Flash forces thinking on; sending
+    // `{"type":"disabled"}` 400s upstream, so phimint's only lever is
+    // omitting the field — which that endpoint reads as "keep thinking").
+    //
+    // The run ends GRACEFULLY, not with Fail: failing discards every turn
+    // before it, and an unattended batch scores an empty patch and a failed
+    // run the same. 2026-12-11 carbon: 52 turns of real work, three silent
+    // turns, then a failed run and an empty patch.
     let mut ctx = make_ctx(3, 0, false, true, false, false);
     ctx.thinking_disabled = true;
     let decision = guard.on_turn(&ctx).await;
     assert!(
-        matches!(decision, GuardDecision::Fail { .. }),
-        "thinking disabled + reasoning-only → Fail, got: {:?}",
+        matches!(decision, GuardDecision::Complete),
+        "thinking disabled + reasoning-only → Complete (graceful end), got: {:?}",
         decision
     );
 }
@@ -377,5 +385,140 @@ async fn test_empty_response_with_disable_thinking_strategy() {
         matches!(decision, GuardDecision::Fail { .. }),
         "empty response at threshold → Fail, got: {:?}",
         decision
+    );
+}
+
+/// The landing nudge is the whole point of the second strike: the generic
+/// nudge ("call a tool to make progress") is what let a reasoning model keep
+/// reasoning — or go looking for the answer elsewhere on the machine — instead
+/// of writing the change down. Pin that the SECOND strike already carries the
+/// nudge that names the file edit, and that the first one still keeps the
+/// generic wording (it recovers the run: 2026-12-11 carbon turn 44 → nudged
+/// → turn 45 back to work).
+#[tokio::test]
+async fn the_second_reasoning_only_strike_nudges_the_landing_not_the_generic_wording() {
+    let config = DefaultGuardConfig {
+        reasoning_only_action: ReasoningOnlyAction::DisableThinking,
+        reasoning_only_max_strikes: 3,
+        ..DefaultGuardConfig::default()
+    };
+    let generic = config.reasoning_only_nudge.clone();
+    let landing = config.reasoning_only_grace_nudge.clone();
+    let guard = DefaultGuard::new(config);
+
+    let first = guard.on_turn(&make_ctx(1, 0, false, true, false, false)).await;
+    let GuardDecision::Continue { nudge: Some(first) } = &first else {
+        panic!("strike 1 → Continue with a nudge, got: {first:?}");
+    };
+    assert_eq!(
+        first, &generic,
+        "strike 1 keeps the generic nudge (it recovers the run)"
+    );
+
+    let second = guard.on_turn(&make_ctx(2, 0, false, true, false, false)).await;
+    let GuardDecision::Continue { nudge: Some(second) } = &second else {
+        panic!("strike 2 → Continue with a nudge, got: {second:?}");
+    };
+    assert_eq!(
+        second, &landing,
+        "strike 2 carries the landing nudge"
+    );
+    // The nudge names NO tool: not every task's deliverable is a file edit
+    // (some want an answer, an explanation, a report), and the tool set
+    // differs per face — naming a tool that is not on the wire teaches the
+    // model to call something it does not have.
+    for tool in ["edit_file", "write_file", "execute_command", "read_file"] {
+        assert!(
+            !second.contains(tool),
+            "the landing nudge stays tool-agnostic (no `{tool}`): {second}"
+        );
+    }
+    assert!(
+        second.contains("deliver") || second.contains("make it"),
+        "the landing nudge asks for the deliverable: {second}"
+    );
+    assert_ne!(
+        first, second,
+        "the two strikes must not carry the same nudge — the escalation is the point"
+    );
+}
+
+/// The run-wide bound: an intermittent offender resets the CONSECUTIVE counter
+/// on every tool call, so the consecutive policy alone never escalates — the
+/// run would burn its whole budget thinking, one nudge at a time. Past the
+/// run-wide bound the run ends gracefully.
+#[tokio::test]
+async fn the_run_wide_bound_ends_the_run_even_when_the_strikes_are_not_consecutive() {
+    let config = DefaultGuardConfig {
+        reasoning_only_action: ReasoningOnlyAction::DisableThinking,
+        reasoning_only_max_strikes: 3,
+        reasoning_only_total_max: 8,
+        ..DefaultGuardConfig::default()
+    };
+    let guard = DefaultGuard::new(config);
+
+    // Consecutive count is 1 (a tool call reset it), but the run has already
+    // burned 8 reasoning-only turns → the run ends.
+    let mut ctx = make_ctx(1, 0, false, true, false, false);
+    ctx.total_reasoning_only_turns = 8;
+    let decision = guard.on_turn(&ctx).await;
+    assert!(
+        matches!(decision, GuardDecision::Complete),
+        "past the run-wide bound → Complete, got: {decision:?}"
+    );
+
+    // Under the bound, the same state still nudges.
+    let mut ctx = make_ctx(1, 0, false, true, false, false);
+    ctx.total_reasoning_only_turns = 7;
+    let decision = guard.on_turn(&ctx).await;
+    assert!(
+        matches!(decision, GuardDecision::Continue { .. }),
+        "under the run-wide bound → Continue, got: {decision:?}"
+    );
+}
+
+/// A turn cut off by the output-token limit is a BUDGET fact, not a
+/// discipline fact. 2026-12-11 (carbon, MiniMax): four turns came back
+/// `finish_reason: max_tokens` with the whole output spent on thinking —
+/// the guard read that as "reasoning only, the model is not cooperating"
+/// and killed the run after 52 turns of real work. The right medicine for a
+/// truncated turn is "be brief", and for a model that cannot finish inside
+/// the cap, an end — not a strike.
+#[tokio::test]
+async fn a_truncated_turn_is_nudged_to_be_brief_not_charged_as_disobedience() {
+    let config = DefaultGuardConfig {
+        reasoning_only_action: ReasoningOnlyAction::DisableThinking,
+        reasoning_only_max_strikes: 3,
+        reasoning_only_max_truncations: 2,
+        ..DefaultGuardConfig::default()
+    };
+    let brief = config.truncation_nudge.clone();
+    let generic = config.reasoning_only_nudge.clone();
+    let guard = DefaultGuard::new(config);
+
+    // First truncation → the brief nudge (NOT the "stop thinking" one, which
+    // would make the model think again into the same wall).
+    let mut ctx = make_ctx(1, 0, false, true, false, false);
+    ctx.finish_reason = FinishReason::Truncated { reason: None };
+    let decision = guard.on_turn(&ctx).await;
+    let GuardDecision::Continue { nudge: Some(nudge) } = &decision else {
+        panic!("a truncated turn → Continue with a nudge, got: {decision:?}");
+    };
+    assert_eq!(
+        nudge, &brief,
+        "a truncated turn carries the brief nudge"
+    );
+    assert_ne!(
+        nudge, &generic,
+        "the truncation nudge must not be the generic 'stop thinking' one"
+    );
+
+    // Still truncated after the budget → end the run gracefully.
+    let mut ctx = make_ctx(2, 0, false, true, false, false);
+    ctx.finish_reason = FinishReason::Truncated { reason: None };
+    let decision = guard.on_turn(&ctx).await;
+    assert!(
+        matches!(decision, GuardDecision::Complete),
+        "repeated truncation → Complete (graceful end), got: {decision:?}"
     );
 }

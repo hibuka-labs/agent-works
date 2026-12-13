@@ -46,6 +46,7 @@ mod config;
 mod core;
 pub mod degrade;
 pub mod image_residue;
+pub mod near_band;
 
 pub use config::{
     DEFAULT_SEED_MESSAGE, DEFAULT_SEED_MESSAGE_NO_HANDOFF, HintSlot, LEGACY_DEFAULT_SEED_MESSAGE,
@@ -55,3 +56,7 @@ pub use config::{
 pub use core::{TokenBudgetAction, TokenBudgetCore};
 pub use degrade::{SACRIFICE_ORDER, SlotKey, StripFit, drop_next, fit_strip};
 pub use image_residue::image_residue_lines;
+pub use near_band::{
+    band_cap, band_has_user_content, band_start, collect_near_band, last_real_user_content,
+    near_band_cap,
+};

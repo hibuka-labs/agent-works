@@ -308,7 +308,26 @@ impl TokenBudgetCore {
         if let Some(text) = hint.joined() {
             messages.push(ChatMessage::system(text));
         }
-        messages.extend(self.collect_user_trail(old_messages));
+        // The task trail is the belt: the last real user message rides even
+        // when it predates the band (the seed calls it "your current task").
+        // When the near band already brings it, the trail stands down — one
+        // copy of the task, never two.
+        let trail = self.collect_user_trail(old_messages);
+        let near = super::near_band::collect_near_band(
+            old_messages,
+            super::near_band::band_cap(
+                self.config.context_window_tokens,
+                self.config.near_keep_divisor,
+                self.config.work_budget,
+            ),
+        );
+        // Dedup on the UNTRUNCATED task text — the trail carries a trimmed
+        // copy and would never match the band's full copy otherwise.
+        let task = super::near_band::last_real_user_content(old_messages);
+        if !task.is_some_and(|t| super::near_band::band_has_user_content(&near, t)) {
+            messages.extend(trail);
+        }
+        messages.extend(near);
         // Pictures in the outgoing window leave words, not pixels: one
         // residue line per image naming its capture path and the recovery
         // verb (see `image_residue`). Mid-list system messages are the
@@ -537,8 +556,10 @@ mod tests {
             ChatMessage::assistant("hello"),
         ];
         let msgs = core.build_reset_messages(&old, HintSlot::default(), 1);
-        // sys + window info + user trail [user("hi")] + guidance + seed
-        assert_eq!(msgs.len(), 5);
+        // sys + window info + near band [user("hi"), assistant("hello")]
+        // + guidance + seed — S2: the tail rides verbatim (all types), and
+        // the task trail stands down because the band already has "hi".
+        assert_eq!(msgs.len(), 6);
         assert!(
             matches!(&msgs[0], ChatMessage::System { content, ephemeral: false }
             if content.contains("helpful assistant"))
@@ -671,11 +692,12 @@ mod tests {
             plan: Some("PLAN".into()),
             notes_index: Some("NOTES".into()),
             artifact_index: Some("ARTIFACT".into()),
+            result_digest: Some("DIGEST".into()),
             ledger: Some("LEDGER".into()),
         };
         assert_eq!(
             slot.joined().as_deref(),
-            Some("HANDOFF\n\nPLAN\n\nNOTES\n\nARTIFACT\n\nLEDGER")
+            Some("HANDOFF\n\nPLAN\n\nNOTES\n\nARTIFACT\n\nDIGEST\n\nLEDGER")
         );
         assert!(HintSlot::default().is_empty());
         assert!(!slot.is_empty());

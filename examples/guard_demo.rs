@@ -219,6 +219,7 @@ fn make_test_ctx(
         finish_reason: agent_base::FinishReason::Stop,
         available_tools: vec!["echo".into()],
         reasoning_only_strikes: reasoning_strikes,
+        total_reasoning_only_turns: reasoning_strikes,
         empty_response_strikes: empty_strikes,
         run_has_actions,
         run_actions: vec![],

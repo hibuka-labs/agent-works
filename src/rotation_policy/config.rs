@@ -67,8 +67,27 @@ pub struct TokenBudgetConfig {
     /// window. User messages are the task trail — facts, not model output —
     /// so they are re-injected verbatim (newest-first under this cap, oldest
     /// truncated) instead of asking the model to recover them from history
-    /// (cf. codex `build_compacted_history`).
+    /// (cf. codex `build_compacted_history`). The near band
+    /// ([`Self::near_keep_divisor`]) usually brings the last one along; this
+    /// trail is the belt for the windows where the task statement sits
+    /// before the band starts.
     pub user_trail_max_tokens: usize,
+    /// Near-window verbatim retention divisor (design §3.7): the outgoing
+    /// window's last `context_window_tokens / near_keep_divisor` tokens ride
+    /// into the fresh one **unrewritten**, all conversation types (tool
+    /// results included). Default 8 — 32K at the 256K context below. The
+    /// remote remainder stays mechanical (digest + coordinates), never an
+    /// LLM rewrite.
+    pub near_keep_divisor: usize,
+    /// The model's context cap the near band is sliced against (§11-9: the
+    /// **model context window**, not `work_budget`). Default 256K.
+    pub context_window_tokens: usize,
+    /// A-route compression is **hard off** (§10-5): LLM summarization and
+    /// window rotation must never share a session — their trigger points
+    /// (256K vs `hard_limit` ≈ 234K) fight. Rotation decisions consult this
+    /// flag and nothing else; the flag never turns compression into a
+    /// participant, it only records the decision.
+    pub compression_disabled: bool,
 }
 
 impl Default for TokenBudgetConfig {
@@ -100,6 +119,9 @@ impl Default for TokenBudgetConfig {
             min_work_multiple: 2.0,
             min_absolute_work_room: 4_096,
             user_trail_max_tokens: 2_000,
+            near_keep_divisor: 8,
+            context_window_tokens: 256_000,
+            compression_disabled: true,
         }
     }
 }
@@ -158,6 +180,10 @@ pub struct HintSlot {
     /// Mechanical artifact index: what the outgoing window spilled to the
     /// artifact store, still fetchable by id.
     pub artifact_index: Option<String>,
+    /// Result digest (the content layer): bounded excerpts of the outgoing
+    /// window's read/command results — what was SEEN, as opposed to the
+    /// ledger's what was DONE (design: token-budget-result-digest-design).
+    pub result_digest: Option<String>,
     /// Mechanical activity ledger of the outgoing window.
     pub ledger: Option<String>,
 }
@@ -169,6 +195,7 @@ impl HintSlot {
             && self.plan.is_none()
             && self.notes_index.is_none()
             && self.artifact_index.is_none()
+            && self.result_digest.is_none()
             && self.ledger.is_none()
     }
 
@@ -179,6 +206,7 @@ impl HintSlot {
             self.plan.clone(),
             self.notes_index.clone(),
             self.artifact_index.clone(),
+            self.result_digest.clone(),
             self.ledger.clone(),
         ]
         .into_iter()

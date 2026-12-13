@@ -97,25 +97,25 @@ pub type SessionFuture<W> = Pin<Box<dyn Future<Output = AgentResult<CodeCellExec
 
 /// Static description head; the installed packs' `api_doc()` is appended when
 /// the tool is built (see [`CodeCellTool::new`]).
-const DESCRIPTION: &str = "Run code cells in a resident Python session (CodeAct). \
-One call is one step: its cells run in order against one shared session whose \
-state — variables, imports, functions, working directory — survives across \
+const DESCRIPTION: &str = "Run Python in a resident session (CodeAct): a real \
+interpreter with a filesystem and the installed libraries, so write a program \
+whenever a program is the clearer tool — the same computation across many \
+files, a large file you need summarised or filtered rather than read line by \
+line, parsing or reshaping data. If you would reach for a scratch script, \
+reach for a cell. \
+State — variables, imports, functions, working directory — survives across \
 cells AND across calls, so build on what earlier steps established instead of \
-re-deriving it. Prefer one cell that does the whole mechanical job over many \
-separate tool calls. \
-This is for work that is *chained*: several steps where each depends on the \
-last. A single file change is not that — it is one edit-file call, and going \
-through a session to change one line adds a process, a state, and a second \
-place for the change to be wrong. Reading a few named files is a batched read; \
-listing or mapping a repository is a listing or a map. Reach for a cell when \
-the steps compound, not when one tool would do. \
-Namespace calls with side effects are policy-gated and \
-journaled; a held call halts the step. Results return only when the whole call \
-ends: output, error, the effect tally and the progress trail are one snapshot \
-at the end — one call is one observation, so split long staged work across \
-several calls to observe between stages. Below are the namespaces installed in \
-this session and their methods — each namespace is already bound as a global \
-in the cell, so call `ns.method(...)` directly; there is nothing to import.";
+re-deriving it. \
+One call is one step and one observation: output, error, the effect tally and \
+the progress trail return together as a single snapshot when the whole call \
+ends, so split long staged work across calls to observe between stages. \
+Prefer a cell over a *sequence* of tool calls, not over a single one: a single \
+file change is one edit-file call; reading a few named files is a batched read; \
+listing or mapping a repository is a listing or a map. \
+Namespace calls with side effects are policy-gated and journaled; a held call \
+halts the step. Below are the namespaces installed in this session and their \
+methods — each namespace is already bound as a global in the cell, so call \
+`ns.method(...)` directly; there is nothing to import.";
 
 /// One agent tool call = one engine step of code cells.
 pub struct CodeCellTool<W: Worker> {

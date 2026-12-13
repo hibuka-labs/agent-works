@@ -1,5 +1,6 @@
 use agent_base::ProviderHandle;
 use agent_base::engine::react_loop_guard::{GuardCtx, GuardDecision, ReactLoopGuard};
+use agent_base::types::FinishReason;
 use agent_base::llm_trait::LlmProvider;
 use async_trait::async_trait;
 use std::sync::{Arc, Mutex};
@@ -126,6 +127,41 @@ impl DefaultGuard {
     async fn handle_reasoning_only(&self, ctx: &GuardCtx) -> GuardDecision {
         let strikes = ctx.reasoning_only_strikes;
 
+        // The run-wide bound first: an intermittent offender resets the
+        // consecutive counter on every tool call, so it would never escalate
+        // and the run would spend its whole budget thinking. Past the bound,
+        // end the run gracefully — the work stays on disk, and an unattended
+        // batch scores an empty patch and a finished run the same.
+        if ctx.total_reasoning_only_turns >= self.config.reasoning_only_total_max {
+            tracing::info!(
+                session_id = %ctx.session_id,
+                total = ctx.total_reasoning_only_turns,
+                consecutive = strikes,
+                "reasoning-only turns passed the run-wide bound — ending the run gracefully"
+            );
+            return GuardDecision::Complete;
+        }
+
+        // A truncated turn is a BUDGET problem, not a discipline problem: the
+        // model thought past the cap and the answer never made it out
+        // (finish_reason: max_tokens). Nudging it to "stop thinking" is the
+        // wrong medicine — it thinks again and hits the same wall. Nudge it to
+        // be BRIEF, and end the run if it keeps getting cut off.
+        if matches!(ctx.finish_reason, FinishReason::Truncated { .. }) {
+            if strikes >= self.config.reasoning_only_max_truncations {
+                tracing::info!(
+                    session_id = %ctx.session_id,
+                    consecutive = strikes,
+                    "responses keep hitting the output-token limit — ending the run \
+                     gracefully (the model cannot finish inside the cap)"
+                );
+                return GuardDecision::Complete;
+            }
+            return GuardDecision::Continue {
+                nudge: Some(self.config.truncation_nudge.clone()),
+            };
+        }
+
         match self.config.reasoning_only_action {
             ReasoningOnlyAction::Fail => {
                 // Default behavior: fail after max strikes
@@ -144,11 +180,28 @@ impl DefaultGuard {
                 if strikes >= self.config.reasoning_only_max_strikes {
                     // Check if thinking is already disabled
                     if ctx.thinking_disabled {
-                        // Thinking is already disabled but still reasoning-only → fail
-                        return GuardDecision::Fail {
-                            error: "model produced only reasoning even after thinking was disabled"
-                                .to_string(),
-                        };
+                        // Thinking is already disabled and the model STILL
+                        // answers with reasoning only → the endpoint does not
+                        // honor thinking-disable (MiniMax-M3.1-Flash forces
+                        // thinking on; llm-proxy/.env says `{"type":"disabled"}`
+                        // would 400 upstream, so the only way phimint can
+                        // "disable" it is to omit the field — which that
+                        // endpoint reads as "keep thinking").
+                        //
+                        // Failing the run here is the wrong call: it discards
+                        // every turn before it (2026-12-11 carbon: 52 turns of
+                        // work, then three silent turns, then a failed run and
+                        // an empty patch). For an unattended batch an empty
+                        // patch and a failed run score the same, so the only
+                        // thing Fail buys is the loss of the work and of the
+                        // session's last state. End the run gracefully.
+                        tracing::info!(
+                            session_id = %ctx.session_id,
+                            strikes,
+                            "reasoning-only persists with thinking disabled — the endpoint ignores \
+                             thinking-disable; ending the run gracefully instead of failing it"
+                        );
+                        return GuardDecision::Complete;
                     }
 
                     // Disable thinking and continue
@@ -157,8 +210,19 @@ impl DefaultGuard {
                     };
                 }
 
+                // Strike 1 keeps the generic nudge (it recovers the run —
+                // 2026-12-11 carbon turn 44 → nudged → turn 45 back to work).
+                // From strike 2 the generic nudge is too weak: the model keeps
+                // reasoning and never lands the change. The grace nudge names
+                // the missing thing (a change on disk) and closes the
+                // "look for the answer elsewhere on this machine" escape.
+                let nudge = if strikes >= 2 {
+                    &self.config.reasoning_only_grace_nudge
+                } else {
+                    &self.config.reasoning_only_nudge
+                };
                 GuardDecision::Continue {
-                    nudge: Some(self.config.reasoning_only_nudge.clone()),
+                    nudge: Some(nudge.clone()),
                 }
             }
         }

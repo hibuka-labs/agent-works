@@ -15,8 +15,37 @@ pub struct DefaultGuardConfig {
     pub reasoning_only_max_strikes: usize,
     /// Nudge message for reasoning-only responses
     pub reasoning_only_nudge: String,
+    /// Nudge message from the second reasoning-only strike on.
+    ///
+    /// The first strike keeps the generic nudge — it works. 2026-12-11 (carbon,
+    /// MiniMax): turn 44 thought without answering, the generic nudge landed,
+    /// turn 45 was back to tool calls and the run continued for eight more
+    /// turns. From the second strike on, the generic nudge is too weak: the
+    /// model keeps reasoning and never lands the change. This one names the
+    /// missing thing (a change on disk) and closes the "look for the answer
+    /// elsewhere" escape.
+    pub reasoning_only_grace_nudge: String,
+    /// Hard bound on reasoning-only turns in the WHOLE run.
+    ///
+    /// `reasoning_only_max_strikes` counts CONSECUTIVE silent turns, so an
+    /// intermittent offender (nudge → one token tool call → think again)
+    /// resets it every time and never escalates — the run would burn its
+    /// whole budget without landing anything. This counter never resets:
+    /// past it, the run ends gracefully.
+    pub reasoning_only_total_max: usize,
     /// Reasoning-only handling strategy
     pub reasoning_only_action: ReasoningOnlyAction,
+    /// How many CONSECUTIVE turns may be cut off by the output-token limit
+    /// before the run ends.
+    ///
+    /// A truncated turn is not disobedience — the model thought past the cap
+    /// and the answer never made it out (finish_reason: max_tokens). It
+    /// deserves a nudge, not a strike... and not an infinite wait either: a
+    /// model that cannot finish inside the cap is not going to finish on the
+    /// next turn either.
+    pub reasoning_only_max_truncations: usize,
+    /// Nudge for a turn that was cut off by the output-token limit.
+    pub truncation_nudge: String,
 
     // ─── thinking guard configuration (for DisableThinking strategy) ──
     /// Nudge message when disabling thinking
@@ -73,6 +102,19 @@ impl Default for DefaultGuardConfig {
             reasoning_only_nudge: "You produced internal reasoning but no tool call \
                 and no final answer. Make a decision now: call a tool to make progress, \
                 or write your final answer as plain text."
+                .to_string(),
+            reasoning_only_grace_nudge: "You produced internal reasoning but no tool \
+                call and no final answer, again. You have already located the problem — \
+                deliver the result now: if the task needs a change, make it; if it needs \
+                an answer, state it plainly. Do not go looking for an existing answer \
+                elsewhere on the machine — produce it here."
+                .to_string(),
+            reasoning_only_total_max: 8,
+            reasoning_only_max_truncations: 2,
+            truncation_nudge: "Your previous response was cut off by the output \
+                token limit before you could finish it. Be brief: skip the long \
+                deliberation and deliver the result now — make the change, or \
+                state the conclusion in a few sentences."
                 .to_string(),
             reasoning_only_action: ReasoningOnlyAction::Fail,
 
