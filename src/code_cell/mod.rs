@@ -109,9 +109,8 @@ re-deriving it. \
 One call is one step and one observation: output, error, the effect tally and \
 the progress trail return together as a single snapshot when the whole call \
 ends, so split long staged work across calls to observe between stages. \
-Prefer a cell over a *sequence* of tool calls, not over a single one: a single \
-file change is one edit-file call; reading a few named files is a batched read; \
-listing or mapping a repository is a listing or a map. \
+Use a cell when the work wants state across steps, one long chain, or an \
+audit trail of what ran; a single edit or one shell command stays a single call. \
 Namespace calls with side effects are policy-gated and journaled; a held call \
 halts the step. Below are the namespaces installed in this session and their \
 methods — each namespace is already bound as a global in the cell, so call \
