@@ -47,7 +47,7 @@ async fn stage() -> Stage {
 fn cells(items: &[(&str, &str)]) -> serde_json::Value {
     let cells: Vec<serde_json::Value> = items
         .iter()
-        .map(|(intent, code)| json!({"intent": intent, "code": code}))
+        .map(|(purpose, code)| json!({"purpose": purpose, "code": code}))
         .collect();
     json!({ "cells": cells })
 }
@@ -152,7 +152,8 @@ async fn bad_arguments_never_reach_the_engine() {
         json!({}),
         json!({"cells": []}),
         json!({"cells": [{"intent": "no code"}]}),
-        json!({"cells": [{"code": "1"}]}),
+        json!({"cells": [{"purpose": "no code"}]}),
+        json!({"cells": [{"purpose": "n", "code": 1}]}),
         json!({"cells": "x = 1"}),
     ] {
         assert!(
@@ -160,6 +161,38 @@ async fn bad_arguments_never_reach_the_engine() {
             "must reject {bad} as tool args"
         );
     }
+}
+
+#[tokio::test]
+async fn a_recovered_label_rides_the_observation() {
+    // The 20261218 shape: code intact, label missing. The step runs under a
+    // recovered label and the observation says so — the repair is visible
+    // where the model looks, not buried in a refusal.
+    let s = stage().await;
+    let ctx = ToolContext::for_test();
+    let out = s
+        .tool
+        .call(&json!({"cells": [{"code": "print(7)"}]}), &ctx)
+        .await
+        .expect("a label-less step runs");
+    let text = text_of(&out);
+    assert!(
+        text.contains("unstated"),
+        "the observation names the recovered label:\n{text}"
+    );
+    assert!(text.contains('7'), "and the step ran:\n{text}");
+
+    // A clean step carries no repair note.
+    let out = s
+        .tool
+        .call(&cells(&[("clean", "print(8)")]), &ctx)
+        .await
+        .expect("the clean step runs");
+    let text = text_of(&out);
+    assert!(
+        !text.contains("note:"),
+        "a clean step needs no note:\n{text}"
+    );
 }
 
 #[tokio::test]

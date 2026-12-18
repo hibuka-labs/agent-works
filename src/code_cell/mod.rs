@@ -280,7 +280,7 @@ impl<W: Worker + Send + 'static> Tool for CodeCellTool<W> {
     }
 
     async fn call(&self, args: &Value, ctx: &ToolContext) -> AgentResult<Vec<Content>> {
-        let actions = parse_cells(args, self.name)?;
+        let (actions, notes) = parse_cells(args, self.name)?;
         // Steps serialize per resident session; different sessions run on
         // their own executors.
         let executor = self.sessions.resident(&ctx.session_id).await?;
@@ -289,7 +289,19 @@ impl<W: Worker + Send + 'static> Tool for CodeCellTool<W> {
             let hub = guard.registry().artifacts();
             (guard.execute(actions).await, hub)
         };
-        Ok(render(observation, ctx.max_output_chars, hub.as_deref()))
+        let mut contents = render(observation, ctx.max_output_chars, hub.as_deref());
+        // The recovery notes ride the observation (lossless → recovered): one
+        // line per repaired label, so the model sees the fix without paying a
+        // refused round for it.
+        if !notes.is_empty() {
+            contents.insert(
+                0,
+                Content::Text {
+                    text: notes.join("\n"),
+                },
+            );
+        }
+        Ok(contents)
     }
 
     fn timeout_ms(&self) -> Option<u64> {
@@ -311,25 +323,31 @@ impl<W: Worker + Send + 'static> Tool for CodeCellTool<W> {
     }
 }
 
-/// `{"cells": [{"intent", "code"}]}` → engine actions. Malformed arguments are
-/// tool errors (the caller learns it asked wrong); everything the engine says
-/// is an observation and rides back as content.
+/// `{"cells": [{"purpose", "code"}]}` → engine actions, plus the recovery
+/// notes the observation carries. Malformed arguments are tool errors (the
+/// caller learns it asked wrong); everything the engine says is an observation
+/// and rides back as content.
 ///
 /// One principle for the shapes of "wrong": a fumble whose step survives
 /// losslessly is *recovered*, not refused — replaying a parse error back at the
 /// model teaches it nothing, and the round-trip costs more than the fumble.
-/// Two live fumbles qualify: `cells` as a JSON-encoded *string* of the array
+/// Three live fumbles qualify: `cells` as a JSON-encoded *string* of the array
 /// (all four parse failures in live session 20261029_fff23e77 were this, under
-/// nested-quoting pressure), and the `cells` wrapper dropped entirely — one
-/// flat cell at top level, or a single cell object where the array belongs
-/// (live session 20261101_43d6c579, deepseek-flash, again at the most
-/// quote-heavy payloads). Anything that loses fields is refused with the shape
-/// spelled out and the blob head.
-fn parse_cells(args: &Value, name: &str) -> AgentResult<Vec<Action>> {
+/// nested-quoting pressure), the `cells` wrapper dropped entirely (live session
+/// 20261101_43d6c579, deepseek-flash, again at the most quote-heavy payloads),
+/// and a missing `purpose` label (20261212 burned five refusals on it;
+/// 20261218 mis-slotted the label into the call-level `purpose`) — the code
+/// survives, so the step runs under a recovered label and the observation says
+/// where the label came from. Only a lost `code` body is refused, with the
+/// shape spelled out and the blob head.
+///
+/// Returns `(actions, notes)`: one note per recovered label, meant for the
+/// tool result so the model sees the repair without a refused round.
+fn parse_cells(args: &Value, name: &str) -> AgentResult<(Vec<Action>, Vec<String>)> {
     let guidance = |reason: &str, got: &str| AgentError::ToolArgsInvalid {
         name: name.to_string(),
         raw: format!(
-            "cells must be a JSON array of {{\"intent\": \"…\", \"code\": \"…\"}} objects, \
+            "cells must be a JSON array of {{\"purpose\": \"…\", \"code\": \"…\"}} objects, \
              passed directly — {reason}. Do not encode the array into a string, and prefer \
              single quotes inside `code` so the tool-call JSON never needs nested escaping. \
              Received (head): {}",
@@ -374,26 +392,27 @@ fn parse_cells(args: &Value, name: &str) -> AgentResult<Vec<Action>> {
             ));
         }
     };
+    let call_purpose = args
+        .get("purpose")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
     let mut actions = Vec::with_capacity(cells.len());
+    let mut notes = Vec::new();
     for (idx, cell) in cells.iter().enumerate() {
         // A missing field names the cell's position and the field, so the model
         // fixes the call instead of re-reading a bare cell echo (live session
-        // 20261101_9c6b6bc7: DeepSeek dropped `intent` on one of two cells and
+        // 20261101_9c6b6bc7: DeepSeek dropped a field on one of two cells and
         // the bare echo looked like the whole call was `{"code": …}`).
-        let intent = cell.get("intent").and_then(Value::as_str).ok_or_else(|| {
-            guidance(
-                &format!("cell {} is missing a string \"intent\" label", idx + 1),
-                &cell.to_string(),
-            )
-        })?;
         let code = cell.get("code").and_then(Value::as_str).ok_or_else(|| {
             guidance(
                 &format!("cell {} is missing a string \"code\" body", idx + 1),
                 &cell.to_string(),
             )
         })?;
+        let intent = cell_label(cell, call_purpose, idx, &mut notes);
         actions.push(Action::CodeCell {
-            intent: intent.to_string(),
+            intent,
             code: code.to_string(),
         });
     }
@@ -403,7 +422,48 @@ fn parse_cells(args: &Value, name: &str) -> AgentResult<Vec<Action>> {
             &cells_arg.to_string(),
         ));
     }
-    Ok(actions)
+    Ok((actions, notes))
+}
+
+/// One cell's label with the lossless recoveries applied (see [`parse_cells`]):
+/// the canonical `purpose`, the legacy `intent` alias (silent — tolerance is
+/// not an event), else the call-level `purpose`, else `"unstated"`. The two
+/// recoveries leave a note for the observation.
+fn cell_label(
+    cell: &Value,
+    call_purpose: Option<&str>,
+    idx: usize,
+    notes: &mut Vec<String>,
+) -> String {
+    let own = |key: &str| {
+        cell.get(key)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    if let Some(purpose) = own("purpose") {
+        return purpose;
+    }
+    if let Some(legacy) = own("intent") {
+        return legacy;
+    }
+    match call_purpose {
+        Some(purpose) => {
+            notes.push(format!(
+                "note: cell {} purpose recovered from the call-level purpose",
+                idx + 1
+            ));
+            purpose.to_string()
+        }
+        None => {
+            notes.push(format!(
+                "note: cell {} has no purpose — labeled \"unstated\"",
+                idx + 1
+            ));
+            "unstated".to_string()
+        }
+    }
 }
 
 /// First 160 chars of a blob for an error echo, ellipsized so a doubly-encoded
@@ -430,7 +490,11 @@ fn input_schema() -> Value {
                 "items": {
                     "type": "object",
                     "properties": {
-                        "intent": {
+                        // The label lives inside the cell (one word family-wide:
+                        // `purpose`) — the call-level slot is not this tool's.
+                        // Required on the wire to teach the shape; the parser
+                        // still recovers a missing label losslessly.
+                        "purpose": {
                             "type": "string",
                             "description": "one line: why this cell runs"
                         },
@@ -439,7 +503,7 @@ fn input_schema() -> Value {
                             "description": "Python source for the cell"
                         }
                     },
-                    "required": ["intent", "code"]
+                    "required": ["purpose", "code"]
                 }
             }
         },
@@ -470,14 +534,67 @@ mod tests {
 
     #[test]
     fn parse_cells_reads_the_step_shape() {
-        let actions = parse_cells(
-            &json!({"cells": [{"intent": "bind", "code": "x = 1"}]}),
+        let (actions, notes) = parse_cells(
+            &json!({"cells": [{"purpose": "bind", "code": "x = 1"}]}),
             "code_cell",
         )
         .expect("well-formed step parses");
         assert_eq!(actions.len(), 1);
         assert_eq!(actions[0].intent(), "bind");
         assert_eq!(actions[0].code(), "x = 1");
+        assert!(notes.is_empty(), "a clean step needs no note: {notes:?}");
+    }
+
+    #[test]
+    fn parse_cells_recovers_a_label_from_the_call_level_purpose() {
+        // Live session 20261218_891d0ea6 (deepseek-flash): the intent text rode
+        // the call-level `purpose` slot while the cell carried bare code, and
+        // the refusal burned a rewrite round. The step is intact — run it,
+        // lift the label, say so once.
+        let (actions, notes) = parse_cells(
+            &json!({
+                "purpose": "extract the timeline",
+                "cells": [{"code": "import csv"}]
+            }),
+            "code_cell",
+        )
+        .expect("a mis-slotted label is lossless, recover it");
+        assert_eq!(actions[0].intent(), "extract the timeline");
+        assert_eq!(actions[0].code(), "import csv");
+        assert_eq!(notes.len(), 1, "one note per recovered cell: {notes:?}");
+        assert!(notes[0].contains("cell 1"), "which cell: {notes:?}");
+        assert!(
+            notes[0].contains("call-level"),
+            "where the label came from: {notes:?}"
+        );
+    }
+
+    #[test]
+    fn parse_cells_labels_a_cell_with_no_purpose_at_all_unstated() {
+        let (actions, notes) = parse_cells(&json!({"cells": [{"code": "print(1)"}]}), "code_cell")
+            .expect("a label-less cell is lossless, recover it");
+        assert_eq!(actions[0].intent(), "unstated");
+        assert_eq!(actions[0].code(), "print(1)");
+        assert_eq!(
+            notes.len(),
+            1,
+            "the observation carries the note: {notes:?}"
+        );
+        assert!(notes[0].contains("unstated"), "{notes:?}");
+    }
+
+    #[test]
+    fn parse_cells_accepts_the_legacy_intent_key_silently() {
+        // The pre-merge face called the field `intent`. Tolerance is silent:
+        // no error, no note — the step runs with its label intact (20261212's
+        // five-refusal loop taught that rewrites teach nothing).
+        let (actions, notes) = parse_cells(
+            &json!({"cells": [{"intent": "bind", "code": "x = 1"}]}),
+            "code_cell",
+        )
+        .expect("the legacy key is an alias, not a fumble");
+        assert_eq!(actions[0].intent(), "bind");
+        assert!(notes.is_empty(), "tolerance is silent: {notes:?}");
     }
 
     #[test]
@@ -485,8 +602,9 @@ mod tests {
         for bad in [
             json!({}),
             json!({"cells": []}),
+            json!({"cells": [{"purpose": "no code"}]}),
             json!({"cells": [{"intent": "no code"}]}),
-            json!({"cells": [{"code": "1"}]}),
+            json!({"cells": [{"purpose": "n", "code": 1}]}),
             json!({"cells": "x = 1"}),
         ] {
             assert!(
@@ -501,40 +619,40 @@ mod tests {
         // Live session 20261029_fff23e77: the model double-encoded the array
         // as a JSON string (four parse failures in one run). A clean encoding
         // carries the same intent — recover it instead of burning a turn.
-        let actions = parse_cells(
-            &json!({"cells": "[{\"intent\": \"bind\", \"code\": \"x = 1\"}]"}),
+        let (actions, notes) = parse_cells(
+            &json!({"cells": "[{\"purpose\": \"bind\", \"code\": \"x = 1\"}]"}),
             "code_cell",
         )
         .expect("a stringified step is the fumble, recover it");
         assert_eq!(actions.len(), 1);
         assert_eq!(actions[0].intent(), "bind");
         assert_eq!(actions[0].code(), "x = 1");
+        assert!(
+            notes.is_empty(),
+            "the label survived the encoding: {notes:?}"
+        );
     }
 
     #[test]
-    fn parse_cells_names_a_missing_cell_field_and_its_position() {
-        // Live session 20261101_9c6b6bc7 (DeepSeek): a two-cell step where one
-        // cell dropped `intent`. The bare cell echo read like the whole call was
-        // `{"code": …}`; the error must name the field, the cell's position and
+    fn parse_cells_names_a_missing_code_and_its_position() {
+        // The refusal teeth live here now: a missing label is recovered, but a
+        // cell with no code has no step to run. The error keeps the
+        // 20261101_9c6b6bc7 lesson — name the field, the cell's position and
         // the expected shape so the model can repair the call in one shot.
         let err = parse_cells(
             &json!({"cells": [
-                {"code": "out = sh.run('ls -la')"},
-                {"code": "print(2)", "intent": "probe"}
+                {"purpose": "shells out"},
+                {"purpose": "probe", "code": "print(2)"}
             ]}),
             "code_cell",
         )
-        .expect_err("a cell missing its intent is still a tool error");
+        .expect_err("a cell missing its code is still a tool error");
         let msg = err.to_string();
         assert!(msg.contains("cell 1"), "which cell: {msg}");
-        assert!(msg.contains("\"intent\""), "which field: {msg}");
+        assert!(msg.contains("\"code\""), "which field: {msg}");
         assert!(
-            msg.contains(r#"{"intent": "…", "code": "…"}"#),
+            msg.contains(r#"{"purpose": "…", "code": "…"}"#),
             "expected shape: {msg}"
-        );
-        assert!(
-            msg.contains(r#"{"code":"out = sh.run('ls -la')"}"#),
-            "echo the cell, not the whole step: {msg}"
         );
     }
 
@@ -542,22 +660,23 @@ mod tests {
     fn parse_cells_wraps_a_flat_single_cell_step() {
         // Live session 20261101_43d6c579 (deepseek-flash): at the most
         // quote-heavy payload of the run the step arrived as one flat cell at
-        // top level — `code` and `intent`, no `cells` wrapper. Lossless: run
+        // top level — `code` and `purpose`, no `cells` wrapper. Lossless: run
         // it as the one-cell step it obviously is.
-        let actions = parse_cells(
-            &json!({"intent": "probe", "code": "probe = r'''\nprint(1)\n'''"}),
+        let (actions, notes) = parse_cells(
+            &json!({"purpose": "probe", "code": "probe = r'''\nprint(1)\n'''"}),
             "code_cell",
         )
         .expect("a flat single cell is the fumble, recover it");
         assert_eq!(actions.len(), 1);
         assert_eq!(actions[0].intent(), "probe");
         assert_eq!(actions[0].code(), "probe = r'''\nprint(1)\n'''");
+        assert!(notes.is_empty(), "the label survived the wrap: {notes:?}");
     }
 
     #[test]
     fn parse_cells_wraps_a_single_cell_object() {
-        let actions = parse_cells(
-            &json!({"cells": {"intent": "probe", "code": "print(1)"}}),
+        let (actions, _notes) = parse_cells(
+            &json!({"cells": {"purpose": "probe", "code": "print(1)"}}),
             "code_cell",
         )
         .expect("a single cell object is the fumble, recover it");
@@ -566,16 +685,16 @@ mod tests {
     }
 
     #[test]
-    fn parse_cells_still_refuses_a_flat_cell_that_loses_fields() {
-        // A flat cell without `intent` is not lossless — refuse with the shape
-        // spelled out rather than inventing an audit label.
-        let err = parse_cells(&json!({"code": "print(1)"}), "code_cell")
-            .expect_err("a flat cell missing intent still loses the audit label");
-        let msg = err.to_string();
-        assert!(
-            msg.contains(r#"{"intent": "…", "code": "…"}"#),
-            "expected shape: {msg}"
-        );
+    fn parse_cells_recovers_a_flat_cell_without_a_label() {
+        // A flat cell (20261101_43d6c579's shape) that also dropped its label:
+        // the code survives, so the step runs under "unstated". Refusing the
+        // label taught nothing — 20261212 burned five rewrites and a
+        // ConsecutiveFailureRecovery on exactly this refusal.
+        let (actions, _notes) = parse_cells(&json!({"code": "print(1)"}), "code_cell")
+            .expect("a label-less flat cell is still lossless");
+        assert_eq!(actions.len(), 1);
+        assert_eq!(actions[0].intent(), "unstated");
+        assert_eq!(actions[0].code(), "print(1)");
     }
 
     #[test]
@@ -594,7 +713,7 @@ mod tests {
             "what went wrong: {msg}"
         );
         assert!(
-            msg.contains(r#"{"intent": "…", "code": "…"}"#),
+            msg.contains(r#"{"purpose": "…", "code": "…"}"#),
             "expected shape: {msg}"
         );
         assert!(msg.contains("single quotes"), "how to fix: {msg}");
@@ -712,7 +831,7 @@ mod tests {
     }
 
     fn cells_call() -> Value {
-        json!({"cells": [{"intent": "who", "code": "print(1)"}]})
+        json!({"cells": [{"purpose": "who", "code": "print(1)"}]})
     }
 
     fn ctx_for(session: u64) -> ToolContext {
