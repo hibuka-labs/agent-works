@@ -208,6 +208,9 @@ fn make_test_ctx(
     run_has_actions: bool,
 ) -> GuardCtx {
     GuardCtx {
+        model: "demo-model".to_string(),
+        thinking_tokens: 0,
+        turn_tool_calls: vec![],
         integrity: Default::default(),
         has_visible_text: false,
         has_thinking: false,

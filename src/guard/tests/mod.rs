@@ -1,3 +1,5 @@
+mod throttle;
+
 use super::NoopGuard;
 use super::config::{DefaultGuardConfig, ReasoningOnlyAction};
 use super::default::DefaultGuard;
@@ -21,6 +23,9 @@ fn make_ctx(
     is_text_only: bool,
 ) -> GuardCtx {
     GuardCtx {
+        model: "test-model".to_string(),
+        thinking_tokens: 0,
+        turn_tool_calls: vec![],
         session_id: SessionId {
             id: 1,
             external_id: None,
@@ -59,6 +64,9 @@ fn make_ctx_with_text(
     is_text_only: bool,
 ) -> GuardCtx {
     GuardCtx {
+        model: "test-model".to_string(),
+        thinking_tokens: 0,
+        turn_tool_calls: vec![],
         session_id: SessionId {
             id: 1,
             external_id: None,
