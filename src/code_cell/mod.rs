@@ -97,12 +97,11 @@ pub type SessionFuture<W> = Pin<Box<dyn Future<Output = AgentResult<CodeCellExec
 
 /// Static description head; the installed packs' `api_doc()` is appended when
 /// the tool is built (see [`CodeCellTool::new`]).
-const DESCRIPTION: &str = "Run Python in a resident session (CodeAct): a real \
-interpreter with a filesystem and the installed libraries, so write a program \
-whenever a program is the clearer tool — the same computation across many \
-files, a large file you need summarised or filtered rather than read line by \
-line, parsing or reshaping data. If you would reach for a scratch script, \
-reach for a cell. \
+const DESCRIPTION: &str = "Run code you write in a resident interpreter (CodeAct): a \
+real Python session with a filesystem and the installed libraries — a program \
+you write and run in one place. When the work is clearer as a program than as \
+tool calls, write a cell; e.g. multi-step analysis or aggregation goes to a \
+cell, a single short command stays in Shell. \
 State — variables, imports, functions, working directory — survives across \
 cells AND across calls, so build on what earlier steps established instead of \
 re-deriving it. \
