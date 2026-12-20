@@ -55,7 +55,7 @@ pub use phi_ns::builtin::PhiNsShell;
 pub use phi_ns::{ImageRef, ImageSource, NamespaceProvider};
 
 /// Tool name — bare, so it counts as a built-in face (tool-contract.md).
-pub const TOOL_NAME: &str = "code_cell";
+pub const TOOL_NAME: &str = "Cell";
 
 /// Slack added to the engine's round timeout for the framework watchdog.
 const WATCHDOG_SLACK_MS: u64 = 3_000;
@@ -289,6 +289,14 @@ impl<W: Worker + Send + 'static> Tool for CodeCellTool<W> {
             (guard.execute(actions).await, hub)
         };
         let mut contents = render(observation, ctx.max_output_chars, hub.as_deref());
+        // Runtime declaration (transparency contract): the model must never
+        // have to guess Python vs quickjs — it is named on every reply.
+        contents.insert(
+            0,
+            Content::Text {
+                text: format!("runtime: {} (resident session)", W::RUNTIME_LABEL),
+            },
+        );
         // The recovery notes ride the observation (lossless → recovered): one
         // line per repaired label, so the model sees the fix without paying a
         // refused round for it.
@@ -749,6 +757,7 @@ mod tests {
 
     #[async_trait]
     impl Worker for StubWorker {
+        const RUNTIME_LABEL: &'static str = "stub";
         async fn exec(
             &mut self,
             blocks: Vec<codexec::BlockSpec>,
