@@ -262,8 +262,8 @@ pub fn rebuild_index(memory_root: &Path, index_filename: &str) -> AgentResult<()
 
 /// Rebuild the index content from disk — the source of truth (design §4).
 ///
-/// This is the truth projection used on every read (`memory_list`, prompt
-/// injection) and regenerated after every write. It is deliberately different
+/// This is the truth projection used on every read (prompt injection, index
+/// snapshot) and regenerated after every write. It is deliberately different
 /// from [`rebuild_index`] (the loss-minimizing repair for a *lost* index):
 ///
 /// - **Existence and description come from the file.** A row exists iff its

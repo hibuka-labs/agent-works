@@ -13,8 +13,7 @@ impl Default for LazySkillPrompter {
         Self {
             title: "## Available Skills".to_string(),
             instruction_template:
-                "> Use `read_file` with the file path to read the full skill instructions."
-                    .to_string(),
+                "> Use `Read` with the file path to read the full skill instructions.".to_string(),
             item_prefix: "- **".to_string(),
         }
     }
@@ -33,7 +32,7 @@ impl LazySkillPrompter {
     /// Set a custom instruction line, emitted verbatim at the end of the prompt.
     ///
     /// In read_file (prompt-injection) mode the default tells the LLM to read
-    /// the skill's `SKILL.md` via `read_file`. The instruction is not
+    /// the skill's `SKILL.md` via `Read`. The instruction is not
     /// placeholder-expanded.
     pub fn instruction(mut self, instruction: impl Into<String>) -> Self {
         self.instruction_template = instruction.into();
@@ -152,25 +151,25 @@ mod tests {
     #[test]
     fn test_lazy_prompter_empty() {
         let p = LazySkillPrompter::new();
-        assert_eq!(p.build_prompt(&[], "read_file"), "");
+        assert_eq!(p.build_prompt(&[], "Read"), "");
     }
 
     #[test]
     fn test_lazy_prompter_builds_items() {
         let p = LazySkillPrompter::new();
         let skills: Vec<Arc<dyn Skill>> = vec![skill("deploy"), skill("commit")];
-        let out = p.build_prompt(&skills, "read_file");
+        let out = p.build_prompt(&skills, "Read");
         assert!(out.contains("## Available Skills"));
         assert!(out.contains("**deploy**"));
         assert!(out.contains("**commit**"));
-        assert!(out.contains("read_file"));
+        assert!(out.contains("Read"));
     }
 
     #[test]
     fn test_lazy_prompter_source_path_hint() {
         let p = LazySkillPrompter::new();
         let s: Arc<dyn Skill> = Arc::new(TestSkill::new("deploy").with_source("deploy/SKILL.md"));
-        let out = p.build_prompt(&[s], "read_file");
+        let out = p.build_prompt(&[s], "Read");
         assert!(out.contains("deploy/SKILL.md"));
     }
 
@@ -180,7 +179,7 @@ mod tests {
             .title("## Custom")
             .instruction("read custom")
             .item_prefix("* ");
-        let out = p.build_prompt(&[skill("x")], "read_file");
+        let out = p.build_prompt(&[skill("x")], "Read");
         assert!(out.contains("## Custom"));
         assert!(out.contains("* **x**"));
         assert!(out.contains("read custom"));

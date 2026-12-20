@@ -168,7 +168,7 @@ pub struct MultiAgentConfig {
     ///
     /// By default children inherit every business tool registered on the parent.
     /// Some tools are inherently root-level (e.g. `decompose`/`merge` orchestration):
-    /// a leaf agent that lacks `spawn_agent` should not be handed a "split this into
+    /// a leaf agent that lacks `SpawnAgent` should not be handed a "split this into
     /// parallel sub-agents" tool — it would plan work it cannot execute. Mark such
     /// tools here so `build_child_runtime` skips them, and children do the work
     /// inline instead of trying to orchestrate further.

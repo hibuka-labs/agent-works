@@ -24,7 +24,7 @@ use crate::multi_agent::MultiAgentRuntime;
 use crate::skill::{LazySkillPrompter, Skill, SkillPrompter};
 
 impl AgentBuilder {
-    /// Register the four memory tools and append the memory prompt (index
+    /// Register the memory tool and append the memory prompt (index
     /// snapshot + tool guidance) to the system prompt. No-op when no memory
     /// configuration was set. Called from every `build_*` path right after
     /// the agent-instructions (CLAUDE.md) injection.
@@ -71,8 +71,8 @@ impl AgentBuilder {
         tracing::info!(
             memory_root = %config.memory_root.display(),
             index_bytes = index.len(),
-            tools = 4,
-            "injecting memory prompt + tools into system prompt"
+            tools = 1,
+            "injecting memory prompt + tool into system prompt"
         );
         let new_prompt = match self.system_prompt.take() {
             Some(existing) => format!("{existing}\n\n---\n\n{mem_prompt}"),

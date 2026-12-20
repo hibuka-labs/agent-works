@@ -561,7 +561,7 @@ async fn a_skipped_ask_returns_skipped_to_the_cell() {
     assert!(text_after(&obs).contains("skipped"), "{obs:?}");
 }
 
-/// protects: the host-call answer wire — every `ask_user` exit serializes to
+/// protects: the host-call answer wire — every `AskUser` exit serializes to
 /// its documented JSON shape (pick/skip byte-stable; a "Chat about this"
 /// clarification rides `{"clarify": <text>}` verbatim).
 /// fails_when: any arm's bytes drift, or a clarification is dropped/renamed.

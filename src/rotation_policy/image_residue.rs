@@ -35,7 +35,7 @@ pub fn image_residue_lines(old_messages: &[ChatMessage]) -> Vec<String> {
             extract_image_label_path(content).unwrap_or_else(|| "<path not recorded>".to_string());
         out.push(format!(
             "[an image attached earlier was rotated out of context — \
-             path={path}; call view_image(path) to re-inspect]"
+             path={path}; call ViewImage(path) to re-inspect]"
         ));
     }
     out
@@ -66,7 +66,7 @@ mod tests {
     }
 
     /// protects: the residue names the capture path from the label, so the
-    /// fresh window can route a later question to `view_image`. fails_when:
+    /// fresh window can route a later question to `ViewImage`. fails_when:
     /// the path is lost, or the line forgets the recovery verb.
     #[test]
     fn residue_names_the_path_from_the_label() {
@@ -81,7 +81,7 @@ mod tests {
             lines[0]
         );
         assert!(
-            lines[0].contains("view_image"),
+            lines[0].contains("ViewImage"),
             "the recovery verb must be named: {}",
             lines[0]
         );
@@ -158,7 +158,7 @@ mod tests {
                 saw_residue = true;
                 assert!(content.contains("/s/shot.png"), "the path must survive");
                 assert!(
-                    content.contains("view_image"),
+                    content.contains("ViewImage"),
                     "the recovery verb must be named"
                 );
             }

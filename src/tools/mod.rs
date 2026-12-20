@@ -1,12 +1,14 @@
-//! Memory tools (Phase 9b): `memory_write` / `memory_list` / `memory_delete`.
+//! Memory tools (Phase 9b): one `Memory` tool — `action="write"` (create or
+//! update one memory file and sync the index) or `action="delete"` (remove
+//! the file and its index row).
 //!
-//! Dedicated tools instead of generic `read_file`/`write_file` so the LLM
-//! cannot write broken frontmatter, the index is synced automatically, and
-//! writes are serialized through the store's mutex. All tools share one
+//! A dedicated tool instead of generic file writes so the LLM cannot write
+//! broken frontmatter, the index is synced automatically, and writes are
+//! serialized through the store's mutex. All actions share one
 //! `Arc<MemoryStore>` bound to a single memory directory.
 //!
-//! Reading needs none of that, so it is not a tool: the index row names the
-//! file and `read_file` opens it.
+//! Reading needs none of that, so it is not an action: the index row names the
+//! file and the resident `Read` tool opens it.
 
 use std::sync::Arc;
 
@@ -14,30 +16,21 @@ use agent_base::{Tool, ToolContext};
 
 use crate::memory::MemoryStore;
 
-mod memory_delete;
-mod memory_list;
-mod memory_write;
+mod memory;
 
-pub use memory_delete::MemoryDeleteTool;
-pub use memory_list::MemoryListTool;
-pub use memory_write::MemoryWriteTool;
+pub use memory::MemoryTool;
 
-/// Fixed, LLM-facing description of the memory tools. Substituted into
+/// Fixed, LLM-facing description of the memory tool. Substituted into
 /// the `{tools_description}` placeholder of the memory prompt template.
 pub const MEMORY_TOOLS_DESCRIPTION: &str = "\
-The `memory_*` tools are one store:
-- `memory_write(name, description, body, type?)` — create or update one memory and sync the index (`type` optional, default `project`).
-- `memory_list()` — return the current index (refreshes the stale startup snapshot).
-- `memory_delete(name)` — delete a memory and remove its index line.
-- Reading is not a tool: the index row names the file — open it with `read_file`.";
+`Memory` is the one memory tool:
+- `Memory(action=\"write\", name, description, body, type?)` — create or update one memory and sync the index (`type` optional, default `project`).
+- `Memory(action=\"delete\", name)` — delete a memory and remove its index line.
+- Reading is not a tool: the index is `MEMORY.md` in the memory directory — open it and the files it names with `Read`.";
 
-/// Create the memory tools bound to `store`.
+/// Create the memory tool bound to `store`.
 pub fn create_memory_tools(store: Arc<MemoryStore>) -> Vec<Arc<dyn Tool>> {
-    vec![
-        Arc::new(MemoryWriteTool::new(Arc::clone(&store))),
-        Arc::new(MemoryListTool::new(Arc::clone(&store))),
-        Arc::new(MemoryDeleteTool::new(store)),
-    ]
+    vec![Arc::new(MemoryTool::new(store))]
 }
 
 /// Best-effort session reference for `metadata.originSessionId`: the session's
@@ -56,7 +49,7 @@ pub(crate) mod test_support {
     use agent_base::Content;
 
     /// Extract the text of the first `Content` in a tool result (the memory
-    /// tools always return exactly one text content).
+    /// tool always returns exactly one text content).
     pub(crate) fn first_text(out: &[Content]) -> String {
         match out.first() {
             Some(Content::Text { text }) => text.clone(),
@@ -76,7 +69,7 @@ pub(crate) mod test_support {
 mod description_guard {
     use super::*;
 
-    /// Value: protects=the tool-choice guidance every memory tool carries — a
+    /// Value: protects=the tool-choice guidance the memory tool carries — a
     /// description that says only what its tool does leaves the model picking
     /// among near-identical CRUD verbs by guesswork, and that guesswork is
     /// measured (a 67x rise in reasoning bought 18% more tool calls; see

@@ -1,6 +1,6 @@
 //! Phase 9b integration tests: the full auto-memory flow through the public
-//! API — write → read → list → delete with index consistency checks, first-use
-//! auto-init, and builder wiring.
+//! API — write → read → list (index projection) → delete with index
+//! consistency checks, first-use auto-init, and builder wiring.
 //!
 //! These tests are feature-gated: run with
 //! `cargo test -p agent-works --features memory`.
@@ -63,17 +63,16 @@ impl LlmProvider for StubProvider {
     }
 }
 
-/// Fixture: the three memory tools bound to a fresh temp memory directory.
+/// Fixture: the single aggregate `Memory` tool bound to a fresh temp memory
+/// directory.
 ///
 /// Reading is deliberately absent — the contract is that the index row names
-/// the file and `read_file` opens it, so these tests read it from disk.
+/// the file and `Read` opens it, so these tests read it from disk.
 struct Fixture {
     _dir: tempfile::TempDir,
     memory_dir: std::path::PathBuf,
     store: Arc<MemoryStore>,
-    write: Arc<dyn Tool>,
-    list: Arc<dyn Tool>,
-    delete: Arc<dyn Tool>,
+    memory: Arc<dyn Tool>,
 }
 
 impl Fixture {
@@ -81,17 +80,14 @@ impl Fixture {
         let dir = tempfile::tempdir().unwrap();
         let memory_dir = dir.path().join("memory");
         let store = Arc::new(MemoryStore::new(memory_dir.clone(), "MEMORY.md"));
-        let mut tools = agent_works::create_memory_tools(Arc::clone(&store));
-        let delete = tools.pop().unwrap();
-        let list = tools.pop().unwrap();
-        let write = tools.pop().unwrap();
+        let memory = agent_works::create_memory_tools(Arc::clone(&store))
+            .pop()
+            .unwrap();
         Self {
             _dir: dir,
             memory_dir,
             store,
-            write,
-            list,
-            delete,
+            memory,
         }
     }
 
@@ -103,10 +99,38 @@ impl Fixture {
         std::fs::read_to_string(self.root().join("MEMORY.md")).unwrap_or_default()
     }
 
+    /// The fresh index projection — what the model sees by reading
+    /// `MEMORY.md` after the store syncs it.
+    fn list(&self) -> String {
+        self.store.render_index().unwrap_or_default()
+    }
+
     /// Read a memory the way the contract says the model does: the index row
     /// names the file, and the file is plain markdown on disk.
     fn read_memory(&self, name: &str) -> String {
         std::fs::read_to_string(self.root().join(format!("{name}.md"))).unwrap_or_default()
+    }
+
+    async fn write(&self, name: &str, description: &str, ty: &str, body: &str) -> String {
+        call(
+            self.memory.as_ref(),
+            json!({
+                "action": "write",
+                "name": name,
+                "description": description,
+                "type": ty,
+                "body": body
+            }),
+        )
+        .await
+    }
+
+    async fn delete(&self, name: &str) -> String {
+        call(
+            self.memory.as_ref(),
+            json!({"action": "delete", "name": name}),
+        )
+        .await
     }
 }
 
@@ -131,26 +155,21 @@ async fn full_write_read_list_delete_flow_keeps_index_consistent() {
     let fx = Fixture::new();
 
     // WRITE: two memories in different types.
-    let out = call(
-        fx.write.as_ref(),
-        json!({
-            "name": "cargo-commit-discipline",
-            "description": "绝不主动 commit",
-            "type": "feedback",
-            "body": "0. 绝不主动 commit\n1. commit 永不带 Cargo 文件"
-        }),
-    )
-    .await;
+    let out = fx
+        .write(
+            "cargo-commit-discipline",
+            "绝不主动 commit",
+            "feedback",
+            "0. 绝不主动 commit\n1. commit 永不带 Cargo 文件",
+        )
+        .await;
     assert!(out.contains("created"), "{out}");
 
-    call(
-        fx.write.as_ref(),
-        json!({
-            "name": "working-principles",
-            "description": "架构高内聚低耦合",
-            "type": "user",
-            "body": "原则一：高内聚低耦合"
-        }),
+    fx.write(
+        "working-principles",
+        "架构高内聚低耦合",
+        "user",
+        "原则一：高内聚低耦合",
     )
     .await;
 
@@ -170,19 +189,16 @@ async fn full_write_read_list_delete_flow_keeps_index_consistent() {
     assert!(raw.contains("originSessionId"));
     assert!(raw.contains("commit 永不带 Cargo 文件"));
 
-    // LIST: full index returned.
-    let listed = call(fx.list.as_ref(), json!({})).await;
-    assert_eq!(listed, index, "memory_list must return the live index");
+    // LIST: the live index projection matches the on-disk MEMORY.md.
+    let listed = fx.list();
+    assert_eq!(listed, index, "the fresh index projection is the listing");
 
     // UPDATE same name: still two files, one row, second content wins.
-    call(
-        fx.write.as_ref(),
-        json!({
-            "name": "working-principles",
-            "description": "架构高内聚低耦合（更新版）",
-            "type": "user",
-            "body": "原则一：高内聚低耦合；原则二：工作严谨"
-        }),
+    fx.write(
+        "working-principles",
+        "架构高内聚低耦合（更新版）",
+        "user",
+        "原则一：高内聚低耦合；原则二：工作严谨",
     )
     .await;
     let files: Vec<_> = std::fs::read_dir(fx.root())
@@ -197,11 +213,7 @@ async fn full_write_read_list_delete_flow_keeps_index_consistent() {
     assert!(index.contains("更新版"), "{index}");
 
     // DELETE: file gone, index row gone, the other memory untouched.
-    let out = call(
-        fx.delete.as_ref(),
-        json!({"name": "cargo-commit-discipline"}),
-    )
-    .await;
+    let out = fx.delete("cargo-commit-discipline").await;
     assert!(out.contains("deleted"), "{out}");
     assert!(!fx.root().join("cargo-commit-discipline.md").exists());
     let index = fx.index();
@@ -232,16 +244,11 @@ async fn first_use_auto_creates_dir_and_index() {
     let fx = Fixture::new();
     assert!(!fx.root().exists(), "fixture must start absent");
     assert!(
-        call(fx.list.as_ref(), json!({}))
-            .await
-            .contains("No memories")
+        fx.list().trim().is_empty(),
+        "no memories before the first write"
     );
 
-    call(
-        fx.write.as_ref(),
-        json!({"name": "first-memory", "description": "初体验", "type": "project", "body": "hello"}),
-    )
-    .await;
+    fx.write("first-memory", "初体验", "project", "hello").await;
 
     assert!(fx.root().is_dir(), "memory dir auto-created");
     assert!(fx.root().join("first-memory.md").exists());
@@ -250,7 +257,7 @@ async fn first_use_auto_creates_dir_and_index() {
     // Subsequent read/list work normally.
     let raw = fx.read_memory("first-memory");
     assert!(raw.contains("hello"), "{raw}");
-    let listed = call(fx.list.as_ref(), json!({})).await;
+    let listed = fx.list();
     assert!(listed.contains("初体验"), "{listed}");
 }
 
@@ -261,11 +268,7 @@ async fn first_use_auto_creates_dir_and_index() {
 #[tokio::test]
 async fn corrupt_files_are_skipped_and_rebuild_repairs_index() {
     let fx = Fixture::new();
-    call(
-        fx.write.as_ref(),
-        json!({"name": "good", "description": "fine", "type": "reference", "body": "ok"}),
-    )
-    .await;
+    fx.write("good", "fine", "reference", "ok").await;
     // Claude Code writes a bad file directly on disk.
     std::fs::write(fx.root().join("broken.md"), "no frontmatter here\n").unwrap();
 
@@ -306,15 +309,12 @@ async fn claude_code_written_memory_survives_phimint_update() {
     .unwrap();
 
     // phimint sees Claude Code's memory (list) and can read it.
-    let listed = call(fx.list.as_ref(), json!({})).await;
+    let listed = fx.list();
     assert!(listed.contains("(cc-note.md)"), "{listed}");
 
     // phimint updates the same memory through its tool.
-    call(
-        fx.write.as_ref(),
-        json!({"name": "cc-note", "description": "new desc", "type": "feedback", "body": "new body"}),
-    )
-    .await;
+    fx.write("cc-note", "new desc", "feedback", "new body")
+        .await;
 
     // Unknown frontmatter keys survive; the known fields are refreshed.
     let raw = std::fs::read_to_string(fx.root().join("cc-note.md")).unwrap();
@@ -338,11 +338,12 @@ async fn concurrent_tokio_tasks_keep_index_complete() {
     let fx = Fixture::new();
     let mut handles = Vec::new();
     for i in 0..16 {
-        let write = Arc::clone(&fx.write);
+        let memory = Arc::clone(&fx.memory);
         handles.push(tokio::spawn(async move {
-            write
+            memory
                 .call(
                     &json!({
+                        "action": "write",
                         "name": format!("mem-{i:02}"),
                         "description": format!("desc {i}"),
                         "type": "project",
@@ -396,12 +397,10 @@ async fn builder_memory_config_end_to_end() {
         let guard = registry.blocking_read();
         guard.metadatas().into_iter().map(|m| m.name).collect()
     });
-    for expected in ["memory_write", "memory_list", "memory_delete"] {
-        assert!(names.contains(&expected.to_string()), "{names:?}");
-    }
+    assert!(names.contains(&"Memory".to_string()), "{names:?}");
     assert!(
-        !names.contains(&"memory_read".to_string()),
-        "reading must not be a tool: {names:?}"
+        !names.iter().any(|n| n.starts_with("memory_")),
+        "no separate memory CRUD verbs: {names:?}"
     );
 
     let prompt = tokio::task::block_in_place(|| runtime.config().system_prompt.clone().unwrap());
@@ -428,7 +427,12 @@ async fn builder_without_memory_config_stays_clean() {
         let guard = registry.blocking_read();
         guard.metadatas().into_iter().map(|m| m.name).collect()
     });
-    assert!(!names.iter().any(|n| n.starts_with("memory_")), "{names:?}");
+    assert!(
+        !names
+            .iter()
+            .any(|n| n == "Memory" || n.starts_with("memory_")),
+        "{names:?}"
+    );
     let prompt = tokio::task::block_in_place(|| runtime.config().system_prompt.clone());
     assert!(prompt.is_none());
 }

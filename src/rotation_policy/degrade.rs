@@ -43,7 +43,7 @@ impl SlotKey {
 }
 
 /// Most expendable first — `result_digest` leads (largest, most
-/// re-derivable: its bodies are one `history` call away).
+/// re-derivable: its bodies are one `History` call away).
 pub const SACRIFICE_ORDER: [SlotKey; 6] = [
     SlotKey::ResultDigest,
     SlotKey::Ledger,

@@ -114,7 +114,7 @@ pub struct MultiAgentRuntime {
 
     /// Per-child echo of the actually-registered tool set (design
     /// 2026-09-19 T8 wiring): filled at spawn, surfaced through
-    /// [`list_agents`](Self::list_agents), removed when the child leaves
+    /// [`ListAgents`](Self::list_agents), removed when the child leaves
     /// (same drop-guard as the write gate).
     spawned_tools: Arc<Mutex<HashMap<String, Vec<String>>>>,
 
@@ -278,7 +278,7 @@ impl MultiAgentRuntime {
     /// Get the configured fork-history policy for spawns (see
     /// [`MultiAgentConfig::child_fork_history`]).
     ///
-    /// Used by the `spawn_agent` tool, which reads this instead of trusting
+    /// Used by the `SpawnAgent` tool, which reads this instead of trusting
     /// an LLM-supplied argument.
     pub fn child_fork_history(&self) -> Option<&str> {
         self.child_fork_history.as_deref()
@@ -307,7 +307,7 @@ impl MultiAgentRuntime {
 
     /// Send a message to a child agent (no execution trigger).
     ///
-    /// Called by `send_message` tool.
+    /// Called by `SendMessage` tool.
     pub fn send_message(&self, agent_path: &str, message: String) -> Result<bool, String> {
         let path = self.parse_path(agent_path)?;
         Ok(self.mailbox.send_message(&path, message))
@@ -315,7 +315,7 @@ impl MultiAgentRuntime {
 
     /// Send a task to a child agent (triggers execution).
     ///
-    /// Called by `send_message` with `trigger=true` (and the deprecated
+    /// Called by `SendMessage` with `trigger=true` (and the deprecated
     /// `followup_task` shim). Records the enqueue fact — the derived status
     /// becomes `Queued` (or stays `Running` if a task is already executing);
     /// the child loop's dequeue turns it `Running`. No marker to forget.
@@ -557,7 +557,7 @@ impl MultiAgentRuntime {
 
     /// Close a child agent — cancel now, clean up on the child's exit.
     ///
-    /// Called by `close_agent` tool. Performs only the cancellation; the
+    /// Called by `CloseAgent` tool. Performs only the cancellation; the
     /// actual teardown (post Closed → registry release → mailbox unregister →
     /// concurrency slot return) runs in the child task's `ChildCleanup::drop`
     /// when its future ends (design §4/§5.2 — same exit as panic and abort).
@@ -622,7 +622,7 @@ impl MultiAgentRuntime {
 
     /// List all active sub-agents.
     ///
-    /// Called by `list_agents` tool. Reads the registry's derived snapshot —
+    /// Called by `ListAgents` tool. Reads the registry's derived snapshot —
     /// the same view the lifecycle watch channel publishes — so the tool and
     /// any UI consumer always see one identical truth.
     pub fn list_agents(&self) -> Vec<AgentInfo> {
@@ -659,7 +659,7 @@ impl MultiAgentRuntime {
     /// Phase 5 hook: the phimint event bridge maps these onto its UI panel.
     /// Metric fields in the snapshot are transition-frozen (republishes
     /// happen on status transitions only) — derive status from this stream
-    /// and poll `list_agents` for live metrics.
+    /// and poll `ListAgents` for live metrics.
     pub fn subscribe_lifecycle(&self) -> watch::Receiver<Arc<RegistrySnapshot>> {
         self.registry.lock().unwrap().subscribe()
     }
@@ -698,7 +698,7 @@ impl MultiAgentRuntime {
                 })
                 .collect()
         };
-        // Same terminal-fact rationale as `close_agent`: every cancelled
+        // Same terminal-fact rationale as `CloseAgent`: every cancelled
         // child stops counting against fan-in quiescence immediately.
         let mut registry = self.registry.lock().unwrap();
         for path in &cancelled {

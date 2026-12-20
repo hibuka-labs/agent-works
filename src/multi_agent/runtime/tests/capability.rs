@@ -158,7 +158,7 @@ async fn legacy_path_still_excludes_by_table() {
 /// write tools.
 #[test]
 fn read_only_resolution_covers_all_write_tools() {
-    let table: Vec<String> = ["Edit", "task_output"]
+    let table: Vec<String> = ["Edit", "TaskOutput"]
         .iter()
         .map(|s| s.to_string())
         .collect();
@@ -176,7 +176,7 @@ fn read_only_resolution_covers_all_write_tools() {
     for t in ["Edit", "Edit", "Shell"] {
         assert!(res.excluded_tools.contains(t));
     }
-    assert!(res.excluded_tools.contains("task_output"));
+    assert!(res.excluded_tools.contains("TaskOutput"));
 }
 
 /// Spawn-level echo (external voice finding 9): a write request in an
@@ -272,7 +272,7 @@ async fn list_agents_echoes_spawned_tools_and_close_clears_them() {
 }
 
 /// Session 20260919_f65b754c: read-only children echoed their full 14-tool
-/// read/search baseline on every `list_agents` poll — accurate but token
+/// read/search baseline on every `ListAgents` poll — accurate but token
 /// burn, and it contradicted the list_agents contract ("empty spawned_tools
 /// ⇒ read-only"). The echo is capability news only: read-only spawns leave
 /// no entry, so the omission IS the fact. The one-time spawn message still

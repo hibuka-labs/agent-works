@@ -1,4 +1,4 @@
-//! `skill` tool (skill-injection design D2): model-initiated skill body loader.
+//! `Skill` tool (skill-injection design D2): model-initiated skill body loader.
 //!
 //! When the model sees a skill in the system-prompt catalog, it calls this tool
 //! with the skill's `name` to load the full instruction body. The resolver does
@@ -17,7 +17,7 @@ use super::telemetry::SkillTelemetry;
 
 /// Output budget for a single skill body call. When the body exceeds this
 /// limit, the tool returns a truncated excerpt plus the `SKILL.md` absolute
-/// path so the model can call `read_file` to finish (Codex fallback).
+/// path so the model can call `Read` to finish (Codex fallback).
 const MAX_SKILL_BODY_CHARS: usize = 16_000;
 
 /// How many names the not-found error lists before "(+N more)".
@@ -41,13 +41,13 @@ impl SkillTool {
 #[async_trait]
 impl Tool for SkillTool {
     fn name(&self) -> &'static str {
-        "skill"
+        "Skill"
     }
 
     fn description(&self) -> &'static str {
         "Invoke a skill.\n\n\
          A skill is a packaged set of instructions the user or project has set up for a particular kind of task (deploy steps, a review checklist, a repo-specific workflow). Available skills appear in a listing from the system with one-line descriptions. When the task at hand is one a listed skill covers, call this tool first — the skill's instructions load into the turn for you to follow in place of your default approach.\n\n\
-         - `skill`: exact name from the listing, no leading slash.\n\
+         - `Skill`: exact name from the listing, no leading slash.\n\
          - `args`: optional arguments to pass through.\n\n\
          Only names from the listing (or that the user typed explicitly) are valid. Built-in CLI commands (`/help`, `/clear`, ...) are not skills. If a skill's instructions are already present this turn, follow them directly rather than calling again."
     }
@@ -126,7 +126,7 @@ impl Tool for SkillTool {
                         Ok(body)
                     } else {
                         // Overflow: truncated excerpt + path so the model can
-                        // use read_file to finish the read. The hint is carved
+                        // use `Read` to finish the read. The hint is carved
                         // out of the budget — the pipeline rejects output over
                         // max_output_chars, so truncating to the full cap and
                         // then appending would blow the limit.
@@ -273,7 +273,7 @@ mod tests {
         assert!(out.contains("[truncated"), "{out}");
         assert!(
             out.contains("SKILL.md"),
-            "must include path for read_file continuation: {out}"
+            "must include path for Read continuation: {out}"
         );
         // The truncated excerpt + hint must not exceed max_output_chars overall —
         // the pipeline rejects over-limit output.

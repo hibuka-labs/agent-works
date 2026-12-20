@@ -39,7 +39,7 @@ pub struct MailboxTask {
     pub task: String,
     /// Whether to interrupt the child's current execution.
     pub interrupt: bool,
-    /// Pending messages accumulated before this task (from `send_message`).
+    /// Pending messages accumulated before this task (from `SendMessage`).
     pub pending_messages: Vec<String>,
 }
 
@@ -90,7 +90,7 @@ struct MailboxEntry {
     task_tx: mpsc::Sender<MailboxTask>,
     /// Results received from child (or posted by runtime).
     results: Vec<MailboxResult>,
-    /// Pending messages (from `send_message`, no execution trigger).
+    /// Pending messages (from `SendMessage`, no execution trigger).
     pending: Vec<String>,
 }
 

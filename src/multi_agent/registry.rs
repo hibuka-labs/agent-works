@@ -24,7 +24,7 @@
 //! Session 20260904_841ed65b: a mid-turn parent saw `done` children but no
 //! reports (Progress never wakes the parent; the batch flushes at turn end)
 //! and concluded "the system didn't deliver" — then re-did the work itself.
-//! Surfacing the gap through `list_agents` turns that blind faith into a
+//! Surfacing the gap through `ListAgents` turns that blind faith into a
 //! checkable fact.
 //!
 //! | Fact change      | Maintained by       | Timing                          |
@@ -60,7 +60,7 @@
 //! Every fact-driven transition emits an [`AgentLifecycleEvent`] (ring buffer,
 //! [`AgentRegistry::recent_events`]) and republishes a [`RegistrySnapshot`]
 //! through a `tokio::sync::watch` channel ([`AgentRegistry::subscribe`]).
-//! Consumers (UI panel, `list_agents`, logging) read "what is each agent's
+//! Consumers (UI panel, `ListAgents`, logging) read "what is each agent's
 //! status *now*" from the snapshot; the event ring is for diagnostics.
 
 use std::collections::{HashMap, VecDeque};
@@ -109,7 +109,7 @@ pub enum AgentStatus {
 }
 
 impl AgentStatus {
-    /// Lowercase name used on the wire (`list_agents`, close results).
+    /// Lowercase name used on the wire (`ListAgents`, close results).
     pub fn name(&self) -> &'static str {
         match self {
             Self::Queued => "queued",
@@ -206,7 +206,7 @@ pub struct AgentEntry {
     /// When the current `Running` period began (the last dequeue). `None`
     /// outside `Running`; feeds stall detection (Phase 6 reaper).
     pub running_since: Option<Instant>,
-    /// A cancel was requested for this agent (`close_agent` / `cancel_all`).
+    /// A cancel was requested for this agent (`CloseAgent` / `cancel_all`).
     ///
     /// Terminal fact: the child will never run its normal result epilogue
     /// (`note_posted` lives in the child loop), so before this flag existed a
@@ -226,10 +226,10 @@ pub struct AgentEntry {
     /// Results of this agent that have been included in a fired fan-in
     /// batch (the watcher stamps every batch member when it drains). The
     /// delivery gap `results_posted - results_handed_over` is what
-    /// `list_agents` surfaces as `pending_results`: reports that exist but
+    /// `ListAgents` surfaces as `pending_results`: reports that exist but
     /// have not reached the parent yet.
     /// Tool calls the agent has actually executed (monotonic). Surfaced by
-    /// `list_agents` so the parent can distinguish "working" from "stalled":
+    /// `ListAgents` so the parent can distinguish "working" from "stalled":
     /// a live agent's count grows; a frozen count with a stale
     /// `last_activity` is the real stall signal.
     ///
@@ -241,7 +241,7 @@ pub struct AgentEntry {
     /// agent receives its first task.
     pub last_activity: Option<Instant>,
     /// The task the agent is currently assigned (first `send_task` wins).
-    /// Recorded so `list_agents` can show *what* each agent is doing, not
+    /// Recorded so `ListAgents` can show *what* each agent is doing, not
     /// just its lifecycle status.
     pub task: Option<String>,
     /// How the most recent delivered task ended (`None` until the first
@@ -289,7 +289,7 @@ pub struct AgentLifecycleEvent {
 
 /// Point-in-time view of every registered agent, published through the
 /// registry's `watch` channel on each transition. This is what read-only
-/// consumers (UI panel, `list_agents`) subscribe to.
+/// consumers (UI panel, `ListAgents`) subscribe to.
 #[derive(Clone, Debug, Default)]
 pub struct RegistrySnapshot {
     /// One entry per registered agent, sorted by path.
@@ -553,7 +553,7 @@ impl AgentRegistry {
     /// Record that a cancel was requested for the agent (facts: `closing =
     /// true`, `in_flight = false`, `queue_len = 0`, `running_since = None`).
     ///
-    /// Called by `close_agent` / `cancel_all` the moment they fire the cancel
+    /// Called by `CloseAgent` / `cancel_all` the moment they fire the cancel
     /// token — **before** the child's future unwinds (which may lag seconds
     /// behind: cancellation only lands at its next await point). From this
     /// moment the agent counts as settled for fan-in quiescence (`closing`
@@ -609,7 +609,7 @@ impl AgentRegistry {
 
     /// Record the agent's assigned task (first write wins).
     ///
-    /// `list_agents` surfaces this so the parent — and the user asking
+    /// `ListAgents` surfaces this so the parent — and the user asking
     /// "what is that agent doing?" — can tell agents apart by *what* they
     /// were asked to do, not just by name and lifecycle status.
     pub fn set_task(&mut self, path: &AgentPath, task: String) -> bool {
@@ -642,7 +642,7 @@ impl AgentRegistry {
     /// activity timestamp.
     ///
     /// Called from the child event bridge on every `ActionStarted`, so
-    /// `list_agents` can show real progress (see [`AgentEntry::tool_calls`]).
+    /// `ListAgents` can show real progress (see [`AgentEntry::tool_calls`]).
     /// Returns `true` if the agent was found and updated.
     pub fn record_tool_call(&mut self, path: &AgentPath) -> bool {
         match self.agents.get_mut(path) {
@@ -762,7 +762,7 @@ impl AgentRegistry {
     /// Republishes happen on derived-status **transitions** (and close) only.
     /// Metric fields (`tool_calls`, `last_activity_secs`, `running_secs`,
     /// `task`) are therefore transition-frozen between events — a UI that
-    /// wants live metrics must poll `list_agents`, and should derive only
+    /// wants live metrics must poll `ListAgents`, and should derive only
     /// status from this stream.
     pub fn subscribe(&self) -> watch::Receiver<Arc<RegistrySnapshot>> {
         self.snapshot_tx.subscribe()

@@ -233,7 +233,7 @@ mod tests {
     /// table).
     #[test]
     fn write_permitted_exempt_write_tools() {
-        let table = excluded(&["Edit", "task_output"]);
+        let table = excluded(&["Edit", "TaskOutput"]);
         let res = resolve_capability(
             Some(&ChildToolCapability::Write),
             AgentAutonomy::Auto,
@@ -241,7 +241,7 @@ mod tests {
             &table,
             &write_tools(),
         );
-        assert!(res.excluded_tools.contains("task_output"));
+        assert!(res.excluded_tools.contains("TaskOutput"));
         assert!(!res.excluded_tools.contains("Edit"));
         assert!(!res.excluded_tools.contains("Edit"));
         assert!(!res.excluded_tools.contains("Shell"));
@@ -363,7 +363,7 @@ mod tests {
     fn nudge_three_conditions() {
         let read_only_excluded: BTreeSet<String> =
             WRITE_TOOLS.iter().map(|s| s.to_string()).collect();
-        let write_exempted: BTreeSet<String> = ["task_output".to_string()].into_iter().collect();
+        let write_exempted: BTreeSet<String> = ["TaskOutput".to_string()].into_iter().collect();
 
         // Condition 1: Manual forces it.
         assert!(super::read_only_nudge(

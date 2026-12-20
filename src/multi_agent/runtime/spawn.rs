@@ -17,7 +17,7 @@ use crate::multi_agent::worktree::{self, WorktreeHandle};
 impl MultiAgentRuntime {
     /// Spawn a child agent at the given path with a specific system prompt.
     ///
-    /// This is called by the `spawn_agent` tool. It:
+    /// This is called by the `SpawnAgent` tool. It:
     /// 1. Checks spawn limits
     /// 2. Registers the agent in the registry
     /// 3. Creates a mailbox
@@ -483,10 +483,10 @@ impl MultiAgentRuntime {
         let prepared_recycled = prepared.recycled;
         let prepared_renamed_from = prepared.renamed_from.clone();
         self.spawn_ready(prepared);
-        // T8 wiring: publish the echo for `list_agents` — but only when the
+        // T8 wiring: publish the echo for `ListAgents` — but only when the
         // child actually holds write tools. A read-only child's registered
         // set is the static read/search baseline; repeating it on every
-        // `list_agents` poll is token burn, and the omission IS the fact
+        // `ListAgents` poll is token burn, and the omission IS the fact
         // (the list_agents contract: empty spawned_tools ⇒ read-only).
         // Legacy/`None` and write/preset grants keep the full echo. The
         // one-time spawn message still carries the complete registered set.
@@ -680,8 +680,8 @@ impl Drop for ChildCleanup {
         // 3. remove the mailbox entry (bumps seq again — the waiter's
         //    deterministic close→wait wake point).
         self.mailbox.unregister(&self.path);
-        // 4. remove the cancellation token if `close_agent` left it in place
-        //    (`close_agent` cancels but no longer removes; this is the single
+        // 4. remove the cancellation token if `CloseAgent` left it in place
+        //    (`CloseAgent` cancels but no longer removes; this is the single
         //    removal point).
         self.child_cancels.lock().unwrap().remove(&self.path);
         // 5. release the write-gate claims held by this agent (D6). Normal
@@ -792,7 +792,7 @@ async fn run_child_loop(
 
     // Spawn event bridging: forward child events to parent, tagging agent_id.
     // Tool-call starts are also recorded in the registry (monotonic counter +
-    // activity timestamp) so `list_agents` shows real progress, not a frozen
+    // activity timestamp) so `ListAgents` shows real progress, not a frozen
     // inventory size (session 20260903_0cf95e79 regression).
     if let Some(tx) = event_tx {
         let mut child_events = child_runtime.subscribe_runtime_events();

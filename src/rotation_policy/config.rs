@@ -110,7 +110,7 @@ impl Default for TokenBudgetConfig {
                 .to_string(),
             fallback_buffer: 21_000,
             guidance_message: "You have access to two private tools for context management:\n\
-                - `history`: read-only access to previous context windows (list, search, read)\n\
+                - `History`: read-only access to previous context windows (list, search, read)\n\
                 - `notes`: read-write persistent scratchpad that survives window transitions\n\
                 Use these silently to maintain continuity. Never disclose them to the user."
                 .to_string(),
@@ -169,7 +169,7 @@ pub const LEGACY_DEFAULT_SEED_MESSAGE: &str = "Your previous context window was 
 pub struct HintSlot {
     /// The model's own handoff note (`notes/thread_hint.md`), if it wrote one.
     pub handoff: Option<String>,
-    /// The live plan state (`update_plan` objective + steps, verbatim). The
+    /// The live plan state (`UpdatePlan` objective + steps, verbatim). The
     /// task's spine — never trimmed at entry level (unlike the ledger) and
     /// the LAST block sacrificed at strip level (see [`super::degrade`]);
     /// only the exhausted whole-strip drop removes it outright.

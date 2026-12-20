@@ -212,7 +212,7 @@ impl Tool for NoopReadFileTool {
 }
 
 /// Poll a teardown condition (cleanup runs on a worker thread, so the
-/// assertions after `close_agent` / panic / `drop` are eventually-true).
+/// assertions after `CloseAgent` / panic / `drop` are eventually-true).
 async fn poll_until(what: &str, done: impl Fn() -> bool) {
     for _ in 0..200 {
         if done() {
@@ -258,7 +258,7 @@ impl agent_base::llm_trait::LlmProvider for HangingLlm {
 }
 
 /// Provider whose stream completes after a short delay — keeps the child
-/// inside `run_turn` long enough for a mid-task `close_agent`, then lets the
+/// inside `run_turn` long enough for a mid-task `CloseAgent`, then lets the
 /// task finish (close is only honored between tasks, so the late result must
 /// still be delivered).
 struct DelayedStub;

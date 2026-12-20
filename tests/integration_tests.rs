@@ -585,8 +585,8 @@ mod skill_tests {
         let prompt = prompter.build_prompt(&skills, "get_skill_detail");
         assert!(prompt.contains("math"), "Prompt should contain skill name");
         assert!(
-            prompt.contains("read_file"),
-            "Prompt should mention read_file (prompt-injection mode)"
+            prompt.contains("Read"),
+            "Prompt should mention Read (prompt-injection mode)"
         );
     }
 
@@ -698,13 +698,13 @@ mod prompter_tests {
     }
 
     #[test]
-    fn test_lazy_prompter_default_read_file_instruction() {
+    fn test_lazy_prompter_default_read_instruction() {
         let skills: Vec<Arc<dyn Skill>> = vec![Arc::new(TestSkill)];
         let prompter = LazySkillPrompter::new();
         let prompt = prompter.build_prompt(&skills, "get_skill_detail");
         assert!(
-            prompt.contains("read_file"),
-            "default prompt should use read_file mode"
+            prompt.contains("Read"),
+            "default prompt should use the Read tool"
         );
         assert!(prompt.contains("test_skill"));
     }
@@ -716,13 +716,13 @@ mod prompter_tests {
         let prompt = prompter.build_prompt(&skills, "my_custom_detail");
         assert!(
             !prompt.contains("my_custom_detail"),
-            "read_file mode should not mention the detail tool name"
+            "prompt-injection mode should not mention the detail tool name"
         );
         assert!(
             !prompt.contains("get_skill_detail"),
             "should NOT contain default name"
         );
-        assert!(prompt.contains("read_file"));
+        assert!(prompt.contains("Read"));
     }
 
     #[test]
@@ -1149,7 +1149,7 @@ mod multi_agent_tests {
         assert!(close_result.closed);
         assert_eq!(close_result.message, "agent closed");
 
-        // Verify closed. `close_agent` is "cancel + deferred cleanup"
+        // Verify closed. `CloseAgent` is "cancel + deferred cleanup"
         // (design doc §4/§5.2): the ChildCleanup drop-guard releases the
         // registry slot once the child loop returns, so the empty listing is
         // eventually — not synchronously — true.

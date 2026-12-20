@@ -247,7 +247,7 @@ async fn test_builder_with_multi_agent_without_factory_builds_ok() {
             .collect::<Vec<String>>()
     });
     // No multi-agent tools registered
-    assert!(!tools.contains(&"spawn_agent".to_string()));
+    assert!(!tools.contains(&"SpawnAgent".to_string()));
 }
 
 #[cfg(feature = "multi_agent")]
@@ -320,7 +320,7 @@ fn test_builder_disabled_multi_agent_skips_factory() {
             .map(|m| m.name)
             .collect::<Vec<String>>()
     });
-    assert!(!tools.contains(&"spawn_agent".to_string()));
+    assert!(!tools.contains(&"SpawnAgent".to_string()));
 }
 
 // ── build_multi_agent_system_prompt ──
@@ -329,11 +329,11 @@ fn test_builder_disabled_multi_agent_skips_factory() {
 #[test]
 fn test_system_prompt_contains_tool_names() {
     let prompt = build_multi_agent_system_prompt();
-    assert!(prompt.contains("spawn_agent"));
-    assert!(prompt.contains("send_message"));
+    assert!(prompt.contains("SpawnAgent"));
+    assert!(prompt.contains("SendMessage"));
     assert!(prompt.contains("trigger"));
-    assert!(prompt.contains("list_agents"));
-    assert!(prompt.contains("close_agent"));
+    assert!(prompt.contains("ListAgents"));
+    assert!(prompt.contains("CloseAgent"));
     // followup_task is gone (§8.3) — guidance must not advertise a tool
     // the factory no longer registers.
     assert!(!prompt.contains("followup_task"));
@@ -358,14 +358,14 @@ fn test_system_prompt_contains_guidance() {
 /// product; fails_when=it advises a use the product forbids and the model is
 /// handed two opposite instructions at once.
 /// why_new=no test drew this boundary — and the two prompts did contradict
-/// each other (`list_agents`: "use it to answer what is agent X doing" here,
+/// each other (`ListAgents`: "use it to answer what is agent X doing" here,
 /// "NEVER call it to check progress or wait" in the product).
 /// seam=none; no_claim=that the product's own prompt is correct.
 #[cfg(feature = "multi_agent")]
 #[test]
 fn test_system_prompt_carries_no_usage_policy() {
     let prompt = build_multi_agent_system_prompt();
-    // The product forbids `list_agents` for progress and waiting.
+    // The product forbids `ListAgents` for progress and waiting.
     assert!(
         !prompt.contains("what is agent X doing"),
         "the framework must not advise a use the product forbids: {prompt}"
@@ -409,7 +409,7 @@ async fn test_without_multi_agent_clears_config_and_factory() {
             .map(|m| m.name)
             .collect::<Vec<String>>()
     });
-    assert!(!tools.contains(&"spawn_agent".to_string()));
+    assert!(!tools.contains(&"SpawnAgent".to_string()));
 }
 
 // ── apply_if ──
@@ -440,8 +440,8 @@ fn test_build_memory_system_prompt_non_empty() {
     assert!(!prompt.is_empty());
     assert!(prompt.contains("Memory"));
     assert!(prompt.contains("MEMORY.md"));
-    assert!(prompt.contains("read_file"));
-    assert!(prompt.contains("write_file"));
+    assert!(prompt.contains("`Read`"));
+    assert!(prompt.contains("`Edit`"));
 }
 
 // ── build_memory_system_prompt_with_config (Phase 9b) ──
@@ -470,8 +470,8 @@ mod memory_tests {
             "{prompt}"
         );
         assert!(prompt.contains("- [alpha](alpha.md) — first"), "{prompt}");
-        assert!(prompt.contains("memory_write"), "{prompt}");
-        assert!(prompt.contains("memory_delete"), "{prompt}");
+        assert!(prompt.contains("Memory(action=\"write\""), "{prompt}");
+        assert!(prompt.contains("Memory(action=\"delete\""), "{prompt}");
         assert!(!prompt.contains("{memory_root}"), "{prompt}");
         assert!(!prompt.contains("{index_content}"), "{prompt}");
         assert!(!prompt.contains("{tools_description}"), "{prompt}");
@@ -489,7 +489,12 @@ mod memory_tests {
         let client = make_client();
         let runtime = AgentBuilder::new(client).build().unwrap();
         let names = runtime_tool_names(&runtime);
-        assert!(!names.iter().any(|n| n.starts_with("memory_")), "{names:?}");
+        assert!(
+            !names
+                .iter()
+                .any(|n| n == "Memory" || n.starts_with("memory_")),
+            "{names:?}"
+        );
         assert!(runtime.config().system_prompt.is_none());
     }
 
@@ -520,14 +525,14 @@ mod memory_tests {
             .build()
             .unwrap();
 
-        // All four tools registered.
+        // The single aggregate memory tool is registered.
         let names = runtime_tool_names(&runtime);
-        for expected in ["memory_write", "memory_list", "memory_delete"] {
-            assert!(names.contains(&expected.to_string()), "{names:?}");
-        }
+        assert!(names.contains(&"Memory".to_string()), "{names:?}");
         assert!(
-            !names.contains(&"memory_read".to_string()),
-            "reading must not be a tool — the index row names the file: {names:?}"
+            !names
+                .iter()
+                .any(|n| n.starts_with("memory_") || n == "memory_read"),
+            "no separate memory CRUD verbs: {names:?}"
         );
 
         // Prompt = base + memory section with the seeded index row.

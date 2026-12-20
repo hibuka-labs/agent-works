@@ -2,7 +2,7 @@
 //!
 //! `SkillResolver` scans SKILL.md directories (later dirs override earlier
 //! ones on name collision), resolves `/name args` slash input with fuzzy
-//! matching, and serves exact-name lookups for the model-facing `skill` tool.
+//! matching, and serves exact-name lookups for the model-facing `Skill` tool.
 //! Host apps decide *which* directories to scan (policy); this module only
 //! knows *how* to scan and resolve (mechanism).
 
@@ -13,11 +13,11 @@ use super::Skill;
 use super::active::ActiveSkillSet;
 use super::prompt_skill::{PromptSkill, SkillScope};
 
-/// Scanned skill set backing slash lookup and the `skill` tool.
+/// Scanned skill set backing slash lookup and the `Skill` tool.
 pub struct SkillResolver {
     skills: Vec<PromptSkill>,
     /// Session-state handle: names already baked into the system prompt.
-    /// Consulted by the `skill` tool (no re-injection) and `render_catalog`
+    /// Consulted by the `Skill` tool (no re-injection) and `render_catalog`
     /// (`[active]` markers). The resolver itself stays immutable — hosts
     /// mutate the set through their own clone ([`SkillResolver::with_active_set`]).
     active: ActiveSkillSet,
@@ -57,7 +57,7 @@ pub struct ResolvedSkill {
     pub scope: SkillScope,
 }
 
-/// Failure reasons for `resolve_by_name` (the `skill` tool maps them to
+/// Failure reasons for `resolve_by_name` (the `Skill` tool maps them to
 /// different error messages).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SkillLookupError {
@@ -612,7 +612,7 @@ mod tests {
         assert!(result.unwrap().contains("finish body"));
     }
 
-    // ── resolve_by_name (`skill` tool path) ──
+    // ── resolve_by_name (`Skill` tool path) ──
 
     #[test]
     fn resolve_by_name_denies_disable_model_invocation() {

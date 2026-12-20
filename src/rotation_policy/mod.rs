@@ -2,7 +2,7 @@
 //!
 //! The sibling strategy to [`crate::compression`]. Where compression rewrites
 //! the *per-call* message copy via LLM summarization, this strategy lets the
-//! model self-manage state through private `notes`/`history` tools and, when
+//! model self-manage state through private `notes`/`History` tools and, when
 //! the budget is exhausted, rotates to a **fresh context window**: the old
 //! messages are archived by the application, and a new window starts from a
 //! fixed base (system prompt + window info + guidance + seed).

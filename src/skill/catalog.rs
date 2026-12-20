@@ -82,7 +82,7 @@ pub fn render_catalog(resolver: &SkillResolver) -> Option<String> {
     for skill in &visible[..shown] {
         // `[active]` = the body is already baked into the system prompt
         // (single-injection, survey P4): the entry stays visible for routing,
-        // but the model must not load it again through the `skill` tool.
+        // but the model must not load it again through the `Skill` tool.
         let active_marker = if resolver.active().is_active(skill.name()) {
             " [active]"
         } else {
@@ -110,12 +110,12 @@ pub fn render_catalog(resolver: &SkillResolver) -> Option<String> {
     );
     out.push_str("- If multiple skills apply, choose the minimal set and state the order.\n");
     out.push_str(
-        "- How to load: call the `skill` tool with the skill's name. \
+        "- How to load: call the `Skill` tool with the skill's name. \
          Read the returned instructions completely before acting on the task.\n",
     );
     out.push_str(
         "- Skills marked `[active]` are already baked into your system prompt — \
-         follow them from there and never load them with the `skill` tool.\n",
+         follow them from there and never load them with the `Skill` tool.\n",
     );
     out.push_str("- Announce which skill(s) you're using and why (one short line).\n");
     debug_assert_eq!(
@@ -378,7 +378,7 @@ mod tests {
         );
         assert!(catalog.contains("### How to use skills"), "{catalog}");
         assert!(
-            catalog.contains("call the `skill` tool with the skill's name"),
+            catalog.contains("call the `Skill` tool with the skill's name"),
             "{catalog}"
         );
     }
@@ -629,7 +629,7 @@ mod tests {
         assert!(!catalog.contains("- alpha [active]"), "{catalog}");
         assert!(catalog.contains("- beta [active]: "), "{catalog}");
         assert!(
-            catalog.contains("never load them with the `skill` tool"),
+            catalog.contains("never load them with the `Skill` tool"),
             "usage rules must steer the model away from re-loading: {catalog}"
         );
         // Markers live inside the catalog block — strip/refresh anchors intact.

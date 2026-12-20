@@ -20,7 +20,7 @@ pub mod tool {
     pub const READ: &str = "Read";
     /// Edit absorbs write (mode=write) — one mutating file organ.
     pub const EDIT: &str = "Edit";
-    pub const LIST_FILES: &str = "list_files";
+    pub const LIST_FILES: &str = "ListFiles";
     pub const SHELL: &str = "Shell";
 }
 
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(tool::READ, "Read");
         assert_eq!(tool::EDIT, "Edit");
         assert_eq!(tool::EDIT, "Edit");
-        assert_eq!(tool::LIST_FILES, "list_files");
+        assert_eq!(tool::LIST_FILES, "ListFiles");
         assert_eq!(tool::SHELL, "Shell");
     }
 

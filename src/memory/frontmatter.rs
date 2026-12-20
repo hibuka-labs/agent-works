@@ -53,7 +53,7 @@ pub struct MemoryFrontmatterMetadata {
     pub archived_at: Option<String>,
 }
 
-/// Per-entry lifecycle fields a writer may set on `memory_write` (design §6).
+/// Per-entry lifecycle fields a writer may set on `Memory(action="write")` (design §6).
 ///
 /// Absent fields are left untouched on update and omitted on create, so a
 /// writer that doesn't manage lifecycle never disturbs the stamps the other
@@ -152,7 +152,7 @@ pub fn parse_memory_str(raw: &str) -> Option<MemoryDoc> {
 
 /// Render a full memory file (frontmatter + body) for writing.
 ///
-/// `origin_session_id` and `modified` are auto-filled by `memory_write` and
+/// `origin_session_id` and `modified` are auto-filled by `Memory(action="write")` and
 /// omitted when `None` (matching Claude Code's optional fields). No lifecycle
 /// fields are set; use [`render_memory_file_with_entry`] for those.
 pub fn render_memory_file(

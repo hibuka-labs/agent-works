@@ -5,7 +5,7 @@ use super::*;
 
 /// Value: protects=the source-of-truth rebuild — a memory file deleted by the
 /// other writer (Claude Code) drops out of the listing at once, so a dangling
-/// row never survives; fails_when=`memory_list` reads the raw MEMORY.md and
+/// row never survives; fails_when=the listing reads the raw MEMORY.md and
 /// keeps showing a name whose file is gone.
 /// no_claim=that Claude Code deletes often — this is the worst-case contract.
 #[test]
@@ -98,7 +98,7 @@ fn a_rebuild_keeps_the_curated_human_title_but_refreshes_the_description() {
 
 /// Value: protects=the other writer's additions — a memory file dropped in
 /// directly (Claude Code writes the file) shows up in the listing even though
-/// it never went through `memory_write`; fails_when=the listing only reflects
+/// it never went through the memory tool; fails_when=the listing only reflects
 /// files the store wrote, hiding what the other writer added.
 /// no_claim=that its frontmatter is valid — a corrupt file is skipped.
 #[test]

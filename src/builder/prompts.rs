@@ -83,9 +83,9 @@ pub fn setup_multi_agent(
 ///
 /// This is the **contract**, not the policy: what the mechanism does. Which
 /// tasks deserve a sub-agent, how to partition work between them, and what a
-/// tool like `list_agents` is for are product decisions — the shell that owns
+/// tool like `ListAgents` is for are product decisions — the shell that owns
 /// the workflow says those. Saying them here once handed the model two
-/// opposite instructions at a time (this text told it to use `list_agents` to
+/// opposite instructions at a time (this text told it to use `ListAgents` to
 /// ask "what is agent X doing", the product forbade the call outright).
 #[cfg(feature = "multi_agent")]
 pub fn build_multi_agent_system_prompt() -> String {
@@ -95,10 +95,10 @@ You can spawn sub-agents to work on tasks concurrently. Each sub-agent is an ind
 
 ### Tools
 
-- `spawn_agent`: Create a sub-agent. Use the `task` field to describe what you want done — the sub-agent will figure out the steps. Example: `spawn_agent({task_name: "analyze-codex", task: "analyze the codex project structure and output a structured report"})`.
-- `send_message`: Send follow-up context or tasks to a sub-agent (`trigger: true` starts execution).
-- `list_agents`: List active sub-agents with their assigned task and status.
-- `close_agent`: Close a sub-agent when done.
+- `SpawnAgent`: Create a sub-agent. Use the `task` field to describe what you want done — the sub-agent will figure out the steps. Example: `SpawnAgent({task_name: "analyze-codex", task: "analyze the codex project structure and output a structured report"})`.
+- `SendMessage`: Send follow-up context or tasks to a sub-agent (`trigger: true` starts execution).
+- `ListAgents`: List active sub-agents with their assigned task and status.
+- `CloseAgent`: Close a sub-agent when done.
 
 ### How Results Reach You
 
@@ -113,15 +113,16 @@ Sub-agents are capable — they can explore codebases, read files, run commands,
 /// Build the memory system prompt guidance.
 ///
 /// Tells the LLM how to use the file-based persistent memory system.
-/// Memory is stored as markdown files — the LLM uses `read_file` / `write_file`
-/// to manage them, following the same convention as Claude Code Memory.
+/// Memory is stored as markdown files — the LLM uses `Read` / `Edit`
+/// (write mode) to manage them, following the same convention as Claude Code
+/// Memory.
 ///
 /// This is prompt-injection only — no dedicated memory tools are registered.
 /// The LLM uses the general-purpose file tools to read/write memory files.
 pub fn build_memory_system_prompt() -> String {
     r#"## Memory
 
-You have a persistent file-based memory at `.phi/memory/`. Use `read_file` and `write_file` to manage it — there are no dedicated memory tools.
+You have a persistent file-based memory at `.phi/memory/`. Use `Read` and `Edit` (write mode) to manage it — there are no dedicated memory tools.
 
 ### How Memory Works
 
@@ -181,7 +182,7 @@ You have a persistent file-based memory at `.phi/memory/`. Use `read_file` and `
 /// - `{memory_root}` — the memory directory path
 /// - `{index_content}` — the `MEMORY.md` index snapshot (startup state); an
 ///   empty index renders as a friendly "no memories yet" line
-/// - `{tools_description}` — fixed description of the four `memory_*` tools
+/// - `{tools_description}` — fixed description of the `Memory` tool
 ///
 /// The legacy no-arg [`build_memory_system_prompt`] is kept for callers that
 /// don't register memory tools (prompt-injection-only mode).
@@ -191,7 +192,7 @@ pub fn build_memory_system_prompt_with_config(
     index_content: &str,
 ) -> String {
     let index = if index_content.trim().is_empty() {
-        "(no memories yet — memory_write creates the first one)".to_string()
+        "(no memories yet — Memory(action=\"write\") creates the first one)".to_string()
     } else {
         index_content.to_string()
     };

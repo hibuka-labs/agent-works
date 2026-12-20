@@ -67,7 +67,7 @@ impl Default for MemoryLimits {
 /// the limit, and a `candidate` the model can retry with in one shot — for the
 /// per-entry length rules the candidate is a mechanical trim that passes; for
 /// the aggregate capacity rules there is no one-shot value and `candidate` is
-/// empty while `fix` points at the cleanup (`memory_tidy`).
+/// empty while `fix` points at the cleanup (`Memory` action `delete`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LimitRejection {
     pub rule: String,
@@ -141,7 +141,7 @@ You have a persistent memory directory at `{memory_root}`. Memories survive acro
 
 ### Current memory index
 
-The snapshot below was taken at startup and may be stale — call `memory_list` to refresh whenever unsure.
+The snapshot below was taken at startup and may be stale — `Read` `{memory_root}/MEMORY.md` to refresh whenever unsure.
 
 {index_content}
 
@@ -151,7 +151,7 @@ The snapshot below was taken at startup and may be stale — call `memory_list` 
 
 ### How to remember
 
-- `memory_write` stores one memory as `<name>.md` and syncs the index automatically. `name` must match `^[a-z0-9][a-z0-9-]*$`; writing to an existing `name` overwrites it in place (update instead of duplicating; prefer overwriting rolling `project` memories like status notes over creating new ones).
+- `Memory(action="write", ...)` stores one memory as `<name>.md` and syncs the index automatically. `Memory(action="delete", name)` removes one together with its index row. `name` must match `^[a-z0-9][a-z0-9-]*$`; writing to an existing `name` overwrites it in place (update instead of duplicating; prefer overwriting rolling `project` memories like status notes over creating new ones).
 - The `description` is the recall key — one line (no newlines) that lets you tell at a glance whether the memory matters for the current task.
 - Types: `user` (who the user is: role, preferences, working style), `feedback` (rules and corrections the user gave you), `project` (ongoing work, decisions, status), `reference` (pointers to external resources).
 - Link related memories with `[[memory-name]]` in the body.
@@ -209,7 +209,7 @@ impl MemoryConfig {
 
 /// One memory directory + its in-process index lock.
 ///
-/// All four memory tools share one `Arc<MemoryStore>`. File IO is synchronous
+/// The memory tool shares one `Arc<MemoryStore>` across its actions. File IO is synchronous
 /// and bounded by the critical section (a read, one write, one rename), so a
 /// `std::sync::Mutex` is the right primitive — never hold it across an `await`
 /// (the tools don't).
@@ -279,7 +279,7 @@ impl MemoryStore {
 
     /// Rebuild the index listing from disk — the source of truth (design §4).
     ///
-    /// This is what `memory_list` and prompt injection read: a fresh truth
+    /// This is what prompt injection and the index snapshot read: a fresh truth
     /// projection (see [`render_index_from_disk`]), never the possibly-stale
     /// `MEMORY.md` snapshot. Use [`read_index`] only to inspect the snapshot
     /// Claude Code sees.
@@ -404,8 +404,8 @@ impl MemoryStore {
                 actual: index_content.len(),
                 name: name.to_string(),
                 fix: format!(
-                    "the index is {}/{} bytes — run `memory_tidy` or archive \
-                     entries to shrink it, then retry",
+                    "the index is {}/{} bytes — delete some memories \
+                     (Memory action \"delete\") to shrink it, then retry",
                     index_content.len(),
                     self.limits.index_max_bytes
                 ),
@@ -494,7 +494,7 @@ impl MemoryStore {
                 name: name.to_string(),
                 fix: format!(
                     "the store already holds {count} entries (limit {}) — \
-                     archive or delete some (`memory_tidy` / `memory_delete`), then retry",
+                     delete some memories (Memory action \"delete\"), then retry",
                     self.limits.store_hard_entries
                 ),
                 candidate: String::new(),
@@ -511,7 +511,7 @@ impl MemoryStore {
                 name: name.to_string(),
                 fix: format!(
                     "the store would reach {projected} bytes (limit {}) — \
-                     archive or delete entries (`memory_tidy`), then retry",
+                     delete some memories (Memory action \"delete\"), then retry",
                     self.limits.store_max_bytes
                 ),
                 candidate: String::new(),

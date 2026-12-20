@@ -81,7 +81,7 @@ async fn empty_burn_turn_fires_deep_rollback() {
 #[tokio::test]
 async fn two_hot_turns_in_a_clean_window_do_not_fire() {
     let g = throttle(enabled_cfg());
-    let read = || ctx_hot_with(vec![call("read_file", "/x")]);
+    let read = || ctx_hot_with(vec![call("Read", "/x")]);
     assert!(matches!(g.on_turn(&read()).await, GuardDecision::Complete));
     assert!(matches!(g.on_turn(&read()).await, GuardDecision::Complete));
 }
@@ -92,7 +92,7 @@ async fn two_hot_turns_in_a_clean_window_do_not_fire() {
 #[tokio::test]
 async fn three_hot_turns_in_a_clean_window_fire() {
     let g = throttle(enabled_cfg());
-    let read = || ctx_hot_with(vec![call("read_file", "/x")]);
+    let read = || ctx_hot_with(vec![call("Read", "/x")]);
     g.on_turn(&read()).await;
     g.on_turn(&read()).await;
     assert!(matches!(
@@ -108,8 +108,7 @@ async fn three_hot_turns_in_a_clean_window_fire() {
 #[tokio::test]
 async fn write_makes_the_window_hands_off() {
     let g = throttle(enabled_cfg());
-    g.on_turn(&ctx_hot_with(vec![call("edit_file", "/x")]))
-        .await;
+    g.on_turn(&ctx_hot_with(vec![call("Edit", "/x")])).await;
     for _ in 0..5 {
         assert!(matches!(
             g.on_turn(&ctx_hot_empty()).await,
@@ -160,14 +159,12 @@ async fn rearm_spacing_holds_then_fires_again() {
     g.on_turn(&ctx_hot_empty()).await; // fire #1
     for _ in 0..8 {
         assert!(matches!(
-            g.on_turn(&ctx_hot_with(vec![call("read_file", "/x")]))
-                .await,
+            g.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await,
             GuardDecision::Complete
         ));
     }
     assert!(matches!(
-        g.on_turn(&ctx_hot_with(vec![call("read_file", "/x")]))
-            .await,
+        g.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await,
         GuardDecision::HistoryControl(_)
     ));
 }
@@ -189,8 +186,7 @@ async fn knobs_are_configurable() {
     cfg.pre_write_consecutive_burns = 1;
     let g = throttle(cfg);
     assert!(matches!(
-        g.on_turn(&ctx_hot_with(vec![call("read_file", "/x")]))
-            .await,
+        g.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await,
         GuardDecision::HistoryControl(_)
     ));
 }
@@ -267,8 +263,7 @@ async fn contract_is_customizable_per_situation() {
 #[tokio::test]
 async fn payload_carries_task_ledger_and_contract() {
     let g = throttle(enabled_cfg());
-    g.on_turn(&ctx_hot_with(vec![call("read_file", "/x")]))
-        .await;
+    g.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await;
     match g.on_turn(&ctx_hot_empty()).await {
         GuardDecision::HistoryControl(HistoryOp::Rollback { then, .. }) => {
             let p = then.unwrap();

@@ -17,7 +17,7 @@
 //!    re-supplies its own) never ride; the band is conversation content.
 //! 3. **Pixels never ride** (§11-15): a copied message keeps its text and
 //!    drops its images — the residue block already names every rotated-out
-//!    picture and `view_image` re-fetches it deterministically. Image
+//!    picture and `ViewImage` re-fetches it deterministically. Image
 //!    tokens therefore never eat the text quota.
 
 use agent_base::engine::estimate_messages_tokens;
@@ -354,7 +354,7 @@ mod tests {
         }
         // The residue block still names the picture for the whole window.
         let lines = crate::rotation_policy::image_residue::image_residue_lines(&[with_image]);
-        assert!(lines.iter().any(|l| l.contains("view_image")), "{lines:?}");
+        assert!(lines.iter().any(|l| l.contains("ViewImage")), "{lines:?}");
     }
 
     /// Value: protects=the budget bound (band ≤ context/n); fails_when=the

@@ -47,7 +47,7 @@ pub struct ChildConfig {
     pub full_permission: Option<bool>,
 
     /// Requested model override for this child, verbatim from the spawn
-    /// arguments (`spawn_agent`'s `model` field). `None` = inherit the
+    /// arguments (`SpawnAgent`'s `model` field). `None` = inherit the
     /// parent's model (the only behaviour today).
     ///
     /// When set, this value is applied to the child's `ChatRequest.model`

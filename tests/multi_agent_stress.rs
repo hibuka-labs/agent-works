@@ -81,7 +81,7 @@ impl Tool for StubTool {
 fn tools() -> Vec<Arc<dyn Tool>> {
     vec![
         Arc::new(StubTool("read_file")) as Arc<dyn Tool>,
-        Arc::new(StubTool("list_files")) as Arc<dyn Tool>,
+        Arc::new(StubTool("ListFiles")) as Arc<dyn Tool>,
     ]
 }
 
