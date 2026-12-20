@@ -62,7 +62,7 @@ impl agent_base::llm_trait::LlmProvider for TwoToolsThenText {
                     Ok(agent_base::StreamChunk::ToolCall(serde_json::json!({
                         "delta": { "tool_calls": [
                             { "index": 0, "id": format!("call_{turn}"),
-                              "function": { "name": "read_file", "arguments": "{\"path\":\"x\"}" } }
+                              "function": { "name": "Read", "arguments": "{\"path\":\"x\"}" } }
                         ] }
                     }))),
                     Ok(agent_base::StreamChunk::Stop {
@@ -164,7 +164,7 @@ async fn capped_child_still_delivers_its_findings() {
     // The incident's exact shape: a child whose first turn is a tool call
     // trips the cap. The grace turn's text must reach the parent's mailbox
     // beside the honest "max turns exceeded" label.
-    let stub = std::sync::Arc::new(ToolCallOnceStub::new("read_file", "{\"path\":\"x\"}"));
+    let stub = std::sync::Arc::new(ToolCallOnceStub::new("Read", "{\"path\":\"x\"}"));
     let ma = make_ma_runtime_with_tools(
         stub,
         vec![std::sync::Arc::new(NoopReadFileTool) as std::sync::Arc<dyn Tool>],

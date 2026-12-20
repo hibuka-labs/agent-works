@@ -54,7 +54,7 @@ fn autonomy_floors_permission_and_forces_nudge() {
     // gets no nudge.
     // (Deployment-bits derivation was removed with the per-child rule;
     // the full matrix is covered by `capability.rs::nudge_three_conditions`.)
-    let write_tools: Vec<String> = vec!["write_file".to_string(), "edit_file".to_string()];
+    let write_tools: Vec<String> = vec!["Edit".to_string(), "Edit".to_string()];
     let no_exclusions = std::collections::BTreeSet::new();
     assert!(crate::multi_agent::capability::read_only_nudge(
         AgentAutonomy::Manual,

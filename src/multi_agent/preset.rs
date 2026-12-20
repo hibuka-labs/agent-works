@@ -17,11 +17,11 @@ use super::child_config::ChildConfig;
 
 /// Real registered tool names (§6.1). Whitelists are written against these.
 pub mod tool {
-    pub const READ_FILE: &str = "read_file";
-    pub const WRITE_FILE: &str = "write_file";
-    pub const EDIT_FILE: &str = "edit_file";
+    pub const READ: &str = "Read";
+    /// Edit absorbs write (mode=write) — one mutating file organ.
+    pub const EDIT: &str = "Edit";
     pub const LIST_FILES: &str = "list_files";
-    pub const EXECUTE_COMMAND: &str = "execute_command";
+    pub const SHELL: &str = "Shell";
 }
 
 fn tools(names: &[&str]) -> BTreeSet<String> {
@@ -32,11 +32,7 @@ fn tools(names: &[&str]) -> BTreeSet<String> {
 /// (§7.5): the phi-kernel-tools write set. Deployments with custom mutating
 /// tools extend it via `ControlConfig::write_tools`.
 pub fn default_write_tools() -> Vec<String> {
-    vec![
-        tool::WRITE_FILE.to_string(),
-        tool::EDIT_FILE.to_string(),
-        tool::EXECUTE_COMMAND.to_string(),
-    ]
+    vec![tool::EDIT.to_string(), tool::SHELL.to_string()]
 }
 
 /// A named [`ChildConfig`] template for `ChildBuilder::preset`.
@@ -59,7 +55,7 @@ impl ChildPreset {
                      and discover patterns; read-only, write your findings into the final answer."
                         .into(),
                 ),
-                tool_names: Some(tools(&[tool::READ_FILE, tool::LIST_FILES])),
+                tool_names: Some(tools(&[tool::READ, tool::LIST_FILES])),
                 max_turns: Some(64),
                 ..Default::default()
             },
@@ -78,11 +74,10 @@ impl ChildPreset {
                         .into(),
                 ),
                 tool_names: Some(tools(&[
-                    tool::READ_FILE,
-                    tool::WRITE_FILE,
-                    tool::EDIT_FILE,
+                    tool::READ,
+                    tool::EDIT,
                     tool::LIST_FILES,
-                    tool::EXECUTE_COMMAND,
+                    tool::SHELL,
                 ])),
                 max_turns: Some(64),
                 ..Default::default()
@@ -101,7 +96,7 @@ impl ChildPreset {
                      issues; read-only, write your review comments into the final answer."
                         .into(),
                 ),
-                tool_names: Some(tools(&[tool::READ_FILE, tool::LIST_FILES])),
+                tool_names: Some(tools(&[tool::READ, tool::LIST_FILES])),
                 max_turns: Some(64),
                 ..Default::default()
             },
@@ -120,11 +115,10 @@ impl ChildPreset {
                         .into(),
                 ),
                 tool_names: Some(tools(&[
-                    tool::READ_FILE,
-                    tool::WRITE_FILE,
-                    tool::EDIT_FILE,
+                    tool::READ,
+                    tool::EDIT,
                     tool::LIST_FILES,
-                    tool::EXECUTE_COMMAND,
+                    tool::SHELL,
                 ])),
                 max_turns: Some(64),
                 ..Default::default()
@@ -231,11 +225,11 @@ mod tests {
         // Every tool::* constant registered — the exact set presets whitelist
         // against. A renamed/removed real tool surfaces here as ToolNotFound.
         let business_tools: Vec<Arc<dyn Tool>> = [
-            tool::READ_FILE,
-            tool::WRITE_FILE,
-            tool::EDIT_FILE,
+            tool::READ,
+            tool::EDIT,
+            tool::EDIT,
             tool::LIST_FILES,
-            tool::EXECUTE_COMMAND,
+            tool::SHELL,
         ]
         .into_iter()
         .map(|n| Arc::new(NamedTool(n)) as Arc<dyn Tool>)
@@ -284,11 +278,11 @@ mod tests {
     fn constants_match_phimint_registered_names() {
         // Belt for the fixture test above: the constants themselves are the
         // §6.1 list, spelled exactly.
-        assert_eq!(tool::READ_FILE, "read_file");
-        assert_eq!(tool::WRITE_FILE, "write_file");
-        assert_eq!(tool::EDIT_FILE, "edit_file");
+        assert_eq!(tool::READ, "Read");
+        assert_eq!(tool::EDIT, "Edit");
+        assert_eq!(tool::EDIT, "Edit");
         assert_eq!(tool::LIST_FILES, "list_files");
-        assert_eq!(tool::EXECUTE_COMMAND, "execute_command");
+        assert_eq!(tool::SHELL, "Shell");
     }
 
     #[test]

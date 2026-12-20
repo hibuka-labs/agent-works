@@ -75,7 +75,7 @@ struct NoopWriteFileTool;
 #[async_trait::async_trait]
 impl Tool for NoopWriteFileTool {
     fn name(&self) -> &'static str {
-        "write_file"
+        "Edit"
     }
     fn description(&self) -> &'static str {
         "Write a file"
@@ -167,7 +167,7 @@ async fn budget_ticket_rolls_back_on_failed_spawn() {
         "w".to_string(),
         ChildConfig {
             system_prompt: Some("p".to_string()),
-            tool_names: Some(BTreeSet::from(["read_file".to_string()])),
+            tool_names: Some(BTreeSet::from(["Read".to_string()])),
             ..Default::default()
         },
     )
@@ -267,8 +267,8 @@ async fn manual_mode_hard_excludes_write_tools() {
             ChildConfig {
                 system_prompt: Some("p".to_string()),
                 tool_names: Some(BTreeSet::from([
-                    "read_file".to_string(),
-                    "write_file".to_string(),
+                    "Read".to_string(),
+                    "Edit".to_string(),
                 ])),
                 ..Default::default()
             },
@@ -277,7 +277,7 @@ async fn manual_mode_hard_excludes_write_tools() {
         .expect("Manual tightens, does not error");
     assert_eq!(
         spawned.spawned_tools(),
-        &BTreeSet::from(["read_file".to_string()])
+        &BTreeSet::from(["Read".to_string()])
     );
 }
 
@@ -296,8 +296,8 @@ async fn auto_mode_leaves_write_tools_alone() {
             ChildConfig {
                 system_prompt: Some("p".to_string()),
                 tool_names: Some(BTreeSet::from([
-                    "read_file".to_string(),
-                    "write_file".to_string(),
+                    "Read".to_string(),
+                    "Edit".to_string(),
                 ])),
                 ..Default::default()
             },

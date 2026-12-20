@@ -136,7 +136,7 @@ async fn the_output_cap_truncates_the_observation_instead_of_failing_the_call() 
 #[tokio::test]
 async fn the_description_carries_the_installed_namespaces() {
     let s = stage().await;
-    assert_eq!(s.tool.name(), "code_cell");
+    assert_eq!(s.tool.name(), "Cell");
     assert!(
         s.tool.description().contains("sh."),
         "the prompt face derives from the installed packs"

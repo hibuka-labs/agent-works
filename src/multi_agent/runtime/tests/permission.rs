@@ -124,7 +124,7 @@ async fn build_child_runtime_none_delegates_to_parent_approval_handler() {
     let decision = child_handler
         .approve(
             agent_base::ApprovalRequest {
-                title: "write_file".into(),
+                title: "Edit".into(),
                 message: "m".into(),
                 action_key: None,
                 risk_level: agent_base::RiskLevel::Sensitive,
@@ -227,7 +227,7 @@ async fn build_child_runtime_excludes_root_level_tools() {
         "decompose must be excluded from child runtimes"
     );
     assert!(
-        registry.get("read_file").is_some(),
+        registry.get("Read").is_some(),
         "non-excluded tools must still be inherited"
     );
 }
@@ -266,7 +266,7 @@ mod sourced_handler {
 
     fn request() -> ApprovalRequest {
         ApprovalRequest {
-            title: "write_file".into(),
+            title: "Edit".into(),
             message: "m".into(),
             action_key: None,
             risk_level: RiskLevel::Sensitive,

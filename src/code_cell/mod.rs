@@ -288,15 +288,15 @@ impl<W: Worker + Send + 'static> Tool for CodeCellTool<W> {
             let hub = guard.registry().artifacts();
             (guard.execute(actions).await, hub)
         };
-        let mut contents = render(observation, ctx.max_output_chars, hub.as_deref());
         // Runtime declaration (transparency contract): the model must never
-        // have to guess Python vs quickjs — it is named on every reply.
-        contents.insert(
-            0,
-            Content::Text {
-                text: format!("runtime: {} (resident session)", W::RUNTIME_LABEL),
-            },
-        );
+        // have to guess Python vs quickjs — it is named on every reply. The
+        // line counts against the output cap — it is part of the reply.
+        let runtime_line = format!("runtime: {} (resident session)", W::RUNTIME_LABEL);
+        let budget = ctx
+            .max_output_chars
+            .map(|c| c.saturating_sub(runtime_line.chars().count() + 1));
+        let mut contents = render(observation, budget, hub.as_deref());
+        contents.insert(0, Content::Text { text: runtime_line });
         // The recovery notes ride the observation (lossless → recovered): one
         // line per repaired label, so the model sees the fix without paying a
         // refused round for it.

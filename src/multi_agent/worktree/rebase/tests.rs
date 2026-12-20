@@ -64,7 +64,7 @@ fn required_string_schema(key: &str) -> serde_json::Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn relative_paths_rebase_and_absolutes_pass_through() {
     let inner = Arc::new(RecordingTool {
-        name: "read_file",
+        name: "Read",
         schema: opt_string_schema("path"),
         seen: Mutex::new(Vec::new()),
     });
@@ -105,7 +105,7 @@ async fn relative_paths_rebase_and_absolutes_pass_through() {
 #[tokio::test(flavor = "multi_thread")]
 async fn working_dir_rebases_and_defaults_to_the_worktree() {
     let inner = Arc::new(RecordingTool {
-        name: "execute_command",
+        name: "Shell",
         schema: opt_string_schema("working_dir"),
         seen: Mutex::new(Vec::new()),
     });
@@ -139,7 +139,7 @@ async fn working_dir_rebases_and_defaults_to_the_worktree() {
 #[tokio::test(flavor = "multi_thread")]
 async fn required_paths_rebase_but_are_never_invented() {
     let inner = Arc::new(RecordingTool {
-        name: "write_file",
+        name: "Edit",
         schema: required_string_schema("path"),
         seen: Mutex::new(Vec::new()),
     });
@@ -175,13 +175,13 @@ async fn required_paths_rebase_but_are_never_invented() {
 #[tokio::test(flavor = "multi_thread")]
 async fn wrapper_is_wire_transparent_and_leaves_other_args_alone() {
     let inner = Arc::new(RecordingTool {
-        name: "read_file",
+        name: "Read",
         schema: opt_string_schema("path"),
         seen: Mutex::new(Vec::new()),
     });
     let tool = RebaseTool::new(inner.clone(), std::path::PathBuf::from("/wt"));
 
-    assert_eq!(tool.name(), "read_file");
+    assert_eq!(tool.name(), "Read");
     assert_eq!(tool.description(), "fixture");
     assert_eq!(tool.schema(), opt_string_schema("path"));
 

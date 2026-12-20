@@ -188,7 +188,7 @@ mod tests {
         items.iter().map(|s| s.to_string()).collect()
     }
 
-    const WRITE_TOOLS: &[&str] = &["write_file", "edit_file", "execute_command"];
+    const WRITE_TOOLS: &[&str] = &["Edit", "Edit", "Shell"];
 
     fn write_tools() -> Vec<String> {
         excluded(WRITE_TOOLS)
@@ -233,7 +233,7 @@ mod tests {
     /// table).
     #[test]
     fn write_permitted_exempt_write_tools() {
-        let table = excluded(&["write_file", "task_output"]);
+        let table = excluded(&["Edit", "task_output"]);
         let res = resolve_capability(
             Some(&ChildToolCapability::Write),
             AgentAutonomy::Auto,
@@ -242,9 +242,9 @@ mod tests {
             &write_tools(),
         );
         assert!(res.excluded_tools.contains("task_output"));
-        assert!(!res.excluded_tools.contains("write_file"));
-        assert!(!res.excluded_tools.contains("edit_file"));
-        assert!(!res.excluded_tools.contains("execute_command"));
+        assert!(!res.excluded_tools.contains("Edit"));
+        assert!(!res.excluded_tools.contains("Edit"));
+        assert!(!res.excluded_tools.contains("Shell"));
         assert!(res.degraded_reason.is_none());
         assert!(
             res.tool_names.is_none(),
@@ -303,9 +303,9 @@ mod tests {
             &write_tools(),
         );
         let whitelist = res.tool_names.expect("coder preset carries whitelist");
-        assert!(whitelist.contains("write_file"));
-        assert!(whitelist.contains("read_file"));
-        assert!(!res.excluded_tools.contains("write_file"));
+        assert!(whitelist.contains("Edit"));
+        assert!(whitelist.contains("Read"));
+        assert!(!res.excluded_tools.contains("Edit"));
         assert!(res.role_prompt.is_some());
         assert_eq!(res.max_turns, Some(64));
         assert!(res.degraded_reason.is_none());

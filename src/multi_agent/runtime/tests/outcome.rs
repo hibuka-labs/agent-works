@@ -75,7 +75,7 @@ fn test_build_child_result_completed_falls_back_when_no_text() {
 #[test]
 fn test_extract_last_assistant_message_ignores_subagent_text() {
     let events = vec![
-        tool_started("read_file"),
+        tool_started("Read"),
         text_delta("root answer", None),
         text_delta("grandchild", Some("root/child/grandchild")),
     ];
@@ -87,7 +87,7 @@ fn test_extract_last_assistant_message_skips_earlier_turns() {
     // Simulate: assistant text → tool call → assistant text (final report)
     let events = vec![
         text_delta("thinking about this...", None),
-        tool_started("read_file"),
+        tool_started("Read"),
         text_delta("Here is my final analysis.", None),
     ];
     assert_eq!(
@@ -121,7 +121,7 @@ fn test_build_child_result_max_turns_includes_salvaged_text() {
     // "max turns exceeded" label — not a bare summary that discards it
     // (2026-11-21 incident: two reviewers delivered zero findings).
     let events = vec![
-        tool_started("read_file"),
+        tool_started("Read"),
         text_delta("wire.rs races with the tick thread.", None),
     ];
     let out = build_child_result(&RunOutcome::MaxTurnsExceeded { turns: 33 }, &events);
@@ -158,7 +158,7 @@ fn tool_finished(tool_name: &str, denied: bool) -> agent_base::RuntimeEvent {
 #[test]
 fn test_collect_denied_tools_filters_denied_only() {
     let events = vec![
-        tool_finished("read_file", false),
+        tool_finished("Read", false),
         tool_finished("delete_file", true),
         tool_finished("shell", true),
     ];
@@ -171,7 +171,7 @@ fn test_collect_denied_tools_filters_denied_only() {
 #[test]
 fn test_collect_denied_tools_empty_when_no_denials() {
     let events = vec![
-        tool_finished("read_file", false),
+        tool_finished("Read", false),
         text_delta("all good", None),
     ];
     assert!(collect_denied_tools(&events).is_empty());

@@ -23,7 +23,7 @@ impl agent_base::llm_trait::LlmProvider for DenialScriptedClient {
                             "tool_calls": [{
                                 "id": "call_1",
                                 "function": {
-                                    "name": "read_file",
+                                    "name": "Read",
                                     "arguments": "{\"path\":\"/etc/passwd\"}"
                                 }
                             }]
@@ -115,5 +115,5 @@ async fn test_child_denied_tool_reaches_parent_via_wait() {
 
     let result = ma.wait_for_result(Some("root/worker"), 3000).await;
     assert_eq!(result.status, "ok");
-    assert_eq!(result.denied_tools, vec!["read_file".to_string()]);
+    assert_eq!(result.denied_tools, vec!["Read".to_string()]);
 }

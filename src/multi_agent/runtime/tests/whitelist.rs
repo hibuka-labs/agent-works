@@ -38,14 +38,14 @@ async fn whitelist_selects_registered_subset() {
             "w".to_string(),
             ChildConfig {
                 system_prompt: Some("prompt".to_string()),
-                tool_names: Some(BTreeSet::from(["read_file".to_string()])),
+                tool_names: Some(BTreeSet::from(["Read".to_string()])),
                 ..Default::default()
             },
         )
         .await
         .expect("whitelist spawn");
     assert_eq!(spawned.spawned_tools().len(), 1);
-    assert!(spawned.spawned_tools().contains("read_file"));
+    assert!(spawned.spawned_tools().contains("Read"));
     assert_eq!(spawned.agent_path(), &AgentPath::root().join("w"));
 }
 
@@ -90,7 +90,7 @@ async fn whitelist_intersection_with_excluded_warns_not_errors() {
             ChildConfig {
                 system_prompt: Some("prompt".to_string()),
                 tool_names: Some(BTreeSet::from([
-                    "read_file".to_string(),
+                    "Read".to_string(),
                     "decompose".to_string(),
                 ])),
                 ..Default::default()
@@ -100,7 +100,7 @@ async fn whitelist_intersection_with_excluded_warns_not_errors() {
         .expect("excluded-in-whitelist spawns with reduced set");
     // decompose was excluded → the echo reflects the REAL child tools.
     assert_eq!(spawned.spawned_tools().len(), 1);
-    assert!(spawned.spawned_tools().contains("read_file"));
+    assert!(spawned.spawned_tools().contains("Read"));
     assert!(!spawned.spawned_tools().contains("decompose"));
 }
 
@@ -163,7 +163,7 @@ async fn spawn_with_config_wires_max_turns_and_runs() {
 async fn per_kind_whitelist_converges_the_face() {
     let whitelist = std::collections::BTreeMap::from([(
         "read_only".to_string(),
-        std::collections::BTreeSet::from(["read_file".to_string()]),
+        std::collections::BTreeSet::from(["Read".to_string()]),
     )]);
     let config = MultiAgentConfig {
         child_tool_whitelist: whitelist,
@@ -197,7 +197,7 @@ async fn per_kind_whitelist_converges_the_face() {
         .expect("spawn");
     assert_eq!(
         spawned.registered_tools,
-        std::collections::BTreeSet::from(["read_file".to_string()]),
+        std::collections::BTreeSet::from(["Read".to_string()]),
         "the kind's positive face wins — decompose is NOT excluded anywhere, \
          the face simply does not list it"
     );

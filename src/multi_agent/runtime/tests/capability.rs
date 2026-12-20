@@ -20,7 +20,7 @@ struct StubWriteFile;
 #[async_trait::async_trait]
 impl Tool for StubWriteFile {
     fn name(&self) -> &'static str {
-        "write_file"
+        "Edit"
     }
     fn description(&self) -> &'static str {
         "Write a file"
@@ -41,7 +41,7 @@ fn write_enabled_config(autonomy: AgentAutonomy, allow: bool) -> MultiAgentConfi
     MultiAgentConfig {
         child_permission_mode: crate::multi_agent::config::ChildPermissionMode::Full,
         allow_child_write: allow,
-        child_excluded_tools: vec!["write_file".to_string()],
+        child_excluded_tools: vec!["Edit".to_string()],
         control: ControlConfig {
             autonomy,
             ..ControlConfig::default()
@@ -94,10 +94,10 @@ async fn write_capability_child_registers_write_file() {
         .await
         .expect("spawn builds");
     assert!(
-        registered.contains("write_file"),
+        registered.contains("Edit"),
         "write child must hold write_file, got {registered:?}"
     );
-    assert!(registered.contains("read_file"));
+    assert!(registered.contains("Read"));
 }
 
 /// CRITICAL regression mirror (framework side): the default spawn
@@ -124,10 +124,10 @@ async fn default_spawn_child_never_registers_write_tools() {
         .await
         .expect("spawn builds");
     assert!(
-        !registered.contains("write_file"),
+        !registered.contains("Edit"),
         "read-only child must not hold write_file"
     );
-    assert!(registered.contains("read_file"));
+    assert!(registered.contains("Read"));
 }
 
 /// Legacy path (capability=None) byte-invariant: write_file is blocked by the
@@ -147,7 +147,7 @@ async fn legacy_path_still_excludes_by_table() {
         .await
         .expect("spawn builds");
     assert!(
-        !registered.contains("write_file"),
+        !registered.contains("Edit"),
         "legacy path keeps the deployment table"
     );
 }
@@ -158,7 +158,7 @@ async fn legacy_path_still_excludes_by_table() {
 /// write tools.
 #[test]
 fn read_only_resolution_covers_all_write_tools() {
-    let table: Vec<String> = ["write_file", "task_output"]
+    let table: Vec<String> = ["Edit", "task_output"]
         .iter()
         .map(|s| s.to_string())
         .collect();
@@ -168,12 +168,12 @@ fn read_only_resolution_covers_all_write_tools() {
         true,
         &table,
         &[
-            "write_file".to_string(),
-            "edit_file".to_string(),
-            "execute_command".to_string(),
+            "Edit".to_string(),
+            "Edit".to_string(),
+            "Shell".to_string(),
         ],
     );
-    for t in ["write_file", "edit_file", "execute_command"] {
+    for t in ["Edit", "Edit", "Shell"] {
         assert!(res.excluded_tools.contains(t));
     }
     assert!(res.excluded_tools.contains("task_output"));
@@ -203,7 +203,7 @@ async fn spawn_echo_carries_registered_and_degradation() {
         )
         .await
         .unwrap();
-    assert!(echo.registered_tools.contains("write_file"));
+    assert!(echo.registered_tools.contains("Edit"));
     assert!(echo.degraded_reason.is_none());
     ma.close_agent(&echo.agent_path).unwrap();
 
@@ -258,7 +258,7 @@ async fn list_agents_echoes_spawned_tools_and_close_clears_them() {
         .find(|a| a.agent_path == echo.agent_path)
         .expect("spawned agent listed");
     assert!(
-        row.spawned_tools.contains(&"write_file".to_string()),
+        row.spawned_tools.contains(&"Edit".to_string()),
         "list_agents must echo the registered set, got {:?}",
         row.spawned_tools
     );

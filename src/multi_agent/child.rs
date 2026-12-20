@@ -259,7 +259,7 @@ mod tests {
             result: Some("x".into()),
             agent_path: Some("root/w".into()),
             has_more: false,
-            denied_tools: vec!["read_file".into()],
+            denied_tools: vec!["Read".into()],
         }
     }
 
@@ -270,7 +270,7 @@ mod tests {
             ChildOutcome::Ok {
                 text: Some("x".into()),
                 has_more: false,
-                denied_tools: vec!["read_file".into()],
+                denied_tools: vec!["Read".into()],
             }
         );
         assert_eq!(

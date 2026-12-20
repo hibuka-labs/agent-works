@@ -17,7 +17,7 @@ struct StubWrite;
 #[async_trait::async_trait]
 impl Tool for StubWrite {
     fn name(&self) -> &'static str {
-        "write_file"
+        "Edit"
     }
     fn description(&self) -> &'static str {
         "fixture"
@@ -138,7 +138,7 @@ async fn gate_disabled_still_spawns_write_children() {
         )
         .await
         .unwrap();
-    assert!(registered.contains("write_file"));
+    assert!(registered.contains("Edit"));
 }
 
 /// Close-release: spawn → claim under the echoed agent_path → after
@@ -182,7 +182,7 @@ struct SlowWrite(std::time::Duration);
 #[async_trait::async_trait]
 impl Tool for SlowWrite {
     fn name(&self) -> &'static str {
-        "write_file"
+        "Edit"
     }
     fn description(&self) -> &'static str {
         "fixture (slow)"
@@ -212,7 +212,7 @@ impl Tool for SlowWrite {
 async fn task_completion_releases_gate_claims() {
     let ma = runtime_with_gate_and_tools(
         true,
-        Arc::new(ToolCallOnceStub::new("write_file", "{\"path\":\"x.rs\"}")),
+        Arc::new(ToolCallOnceStub::new("Edit", "{\"path\":\"x.rs\"}")),
         vec![Arc::new(SlowWrite(std::time::Duration::from_millis(500)))],
     );
 

@@ -67,7 +67,7 @@ struct WriteFixtureTool {
 #[async_trait::async_trait]
 impl Tool for WriteFixtureTool {
     fn name(&self) -> &'static str {
-        "write_file"
+        "Edit"
     }
     fn description(&self) -> &'static str {
         "fixture writer"
@@ -107,7 +107,7 @@ struct RecordFixtureTool {
 #[async_trait::async_trait]
 impl Tool for RecordFixtureTool {
     fn name(&self) -> &'static str {
-        "write_file"
+        "Edit"
     }
     fn description(&self) -> &'static str {
         "fixture recorder"
@@ -263,7 +263,7 @@ async fn worktree_child_lands_its_production_at_the_root() {
     let writer = Arc::new(WriteFixtureTool::default());
     let ma = make_ma_runtime_with_tools(
         Arc::new(ToolCallOnceStub::new(
-            "write_file",
+            "Edit",
             r#"{"path":"new.txt","content":"hello"}"#,
         )),
         vec![writer.clone()],
@@ -307,7 +307,7 @@ async fn conflicting_production_rides_the_receipt_un_applied() {
     let writer = Arc::new(WriteFixtureTool::default());
     let ma = make_ma_runtime_with_tools(
         Arc::new(ToolCallOnceStub::new(
-            "write_file",
+            "Edit",
             r#"{"path":"new.txt","content":"hello"}"#,
         )),
         vec![writer.clone()],
@@ -351,7 +351,7 @@ async fn parallel_children_same_file_never_stomp_each_other() {
     let writer = Arc::new(WriteFixtureTool::default());
     let ma = make_ma_runtime_with_tools(
         Arc::new(QueuedCallsStub::new(
-            "write_file",
+            "Edit",
             vec![
                 r#"{"path":"same.txt","content":"one"}"#.to_string(),
                 r#"{"path":"same.txt","content":"two"}"#.to_string(),
@@ -401,7 +401,7 @@ async fn parallel_children_same_file_never_stomp_each_other() {
 async fn default_spawn_stays_on_the_shared_tree_untouched() {
     let recorder = Arc::new(RecordFixtureTool::default());
     let ma = make_ma_runtime_with_tools(
-        Arc::new(ToolCallOnceStub::new("write_file", r#"{"path":"new.txt"}"#)),
+        Arc::new(ToolCallOnceStub::new("Edit", r#"{"path":"new.txt"}"#)),
         vec![recorder.clone()],
     );
 

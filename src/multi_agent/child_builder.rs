@@ -264,7 +264,7 @@ mod tests {
             "d",
             ChildConfig {
                 system_prompt: Some("preset prompt".into()),
-                tool_names: Some([tool::READ_FILE.to_string()].into_iter().collect()),
+                tool_names: Some([tool::READ.to_string()].into_iter().collect()),
                 max_turns: Some(32),
                 context_window: Some(4096),
                 full_permission: Some(true),
@@ -329,8 +329,8 @@ mod tests {
     fn merge_matrix_tool_names() {
         merge_cells(
             "tool_names",
-            [tool::WRITE_FILE.to_string()].into_iter().collect(),
-            [tool::READ_FILE.to_string()].into_iter().collect(),
+            [tool::EDIT.to_string()].into_iter().collect(),
+            [tool::READ.to_string()].into_iter().collect(),
             |b, v| b.tool_names(v),
             |b| b.draft.tool_names.clone(),
         );
@@ -418,7 +418,7 @@ mod tests {
         assert_eq!(
             b.draft.tool_names,
             Some(
-                [tool::READ_FILE.to_string(), "extra".to_string()]
+                [tool::READ.to_string(), "extra".to_string()]
                     .into_iter()
                     .collect()
             )

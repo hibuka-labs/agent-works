@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use agent_base::{Content, Tool, ToolContext};
 
 /// Tools intercepted by the gate (framework-known registered names, design D6).
-pub const WRITE_GATE_TOOLS: &[&str] = &["write_file", "edit_file"];
+pub const WRITE_GATE_TOOLS: &[&str] = &["Edit", "Edit"];
 
 /// Claim key: a stable spelling that does not depend on whether the file
 /// exists at claim time.
@@ -177,7 +177,7 @@ mod tests {
     #[async_trait::async_trait]
     impl Tool for CountingTool {
         fn name(&self) -> &'static str {
-            "write_file"
+            "Edit"
         }
         fn description(&self) -> &'static str {
             "fixture"

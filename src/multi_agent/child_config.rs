@@ -94,7 +94,7 @@ mod tests {
     #[test]
     fn clone_is_deep_and_independent() {
         let c = ChildConfig {
-            tool_names: Some(BTreeSet::from(["read_file".to_string()])),
+            tool_names: Some(BTreeSet::from(["Read".to_string()])),
             ..Default::default()
         };
         let c2 = c.clone();

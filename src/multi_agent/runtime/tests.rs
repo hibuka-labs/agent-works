@@ -188,7 +188,7 @@ struct NoopReadFileTool;
 #[async_trait::async_trait]
 impl Tool for NoopReadFileTool {
     fn name(&self) -> &'static str {
-        "read_file"
+        "Read"
     }
 
     fn description(&self) -> &'static str {

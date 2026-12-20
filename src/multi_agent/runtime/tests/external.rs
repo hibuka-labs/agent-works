@@ -57,7 +57,7 @@ async fn external_tools_never_reach_children() {
         .await
         .expect("spawn");
     assert_eq!(spawned.spawned_tools().len(), 1);
-    assert!(spawned.spawned_tools().contains("read_file"));
+    assert!(spawned.spawned_tools().contains("Read"));
     assert!(!spawned.spawned_tools().contains("mcp.demo.search"));
     assert!(!spawned.spawned_tools().contains("script.deploy"));
     assert!(!spawned.spawned_tools().contains("plugin.pkg.tool"));
@@ -86,7 +86,7 @@ async fn full_permission_child_still_excluded() {
         .await
         .expect("spawn");
     assert_eq!(spawned.spawned_tools().len(), 1);
-    assert!(spawned.spawned_tools().contains("read_file"));
+    assert!(spawned.spawned_tools().contains("Read"));
     assert!(!spawned.spawned_tools().contains("script.deploy"));
 }
 
@@ -108,7 +108,7 @@ async fn whitelist_external_name_warns_and_drops() {
             ChildConfig {
                 system_prompt: Some("prompt".to_string()),
                 tool_names: Some(BTreeSet::from([
-                    "read_file".to_string(),
+                    "Read".to_string(),
                     "script.deploy".to_string(),
                 ])),
                 ..Default::default()
@@ -117,7 +117,7 @@ async fn whitelist_external_name_warns_and_drops() {
         .await
         .expect("external-in-whitelist spawns with reduced set");
     assert_eq!(spawned.spawned_tools().len(), 1);
-    assert!(spawned.spawned_tools().contains("read_file"));
+    assert!(spawned.spawned_tools().contains("Read"));
     assert!(!spawned.spawned_tools().contains("script.deploy"));
 }
 
@@ -134,7 +134,7 @@ async fn whitelist_unknown_external_name_is_policy_exclusion_not_error() {
             ChildConfig {
                 system_prompt: Some("prompt".to_string()),
                 tool_names: Some(BTreeSet::from([
-                    "read_file".to_string(),
+                    "Read".to_string(),
                     "mcp.no.such.tool".to_string(),
                 ])),
                 ..Default::default()
@@ -143,5 +143,5 @@ async fn whitelist_unknown_external_name_is_policy_exclusion_not_error() {
         .await
         .expect("unknown external key is a policy exclusion, not ToolNotFound");
     assert_eq!(spawned.spawned_tools().len(), 1);
-    assert!(spawned.spawned_tools().contains("read_file"));
+    assert!(spawned.spawned_tools().contains("Read"));
 }
