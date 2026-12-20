@@ -101,10 +101,8 @@ const DESCRIPTION: &str = "Run Python in a resident session (CodeAct): a real \
 interpreter with a filesystem and the installed libraries, so write a program \
 whenever a program is the clearer tool — the same computation across many \
 files, a large file you need summarised or filtered rather than read line by \
-line, parsing or reshaping data, counting or aggregating across files (tallies, \
-per-directory sums, report tables). If you would reach for a scratch script — a \
-loop, several piped commands, a multi-section command block — reach for a cell; \
-a single short pipeline stays in Shell. \
+line, parsing or reshaping data. If you would reach for a scratch script, \
+reach for a cell. \
 State — variables, imports, functions, working directory — survives across \
 cells AND across calls, so build on what earlier steps established instead of \
 re-deriving it. \
