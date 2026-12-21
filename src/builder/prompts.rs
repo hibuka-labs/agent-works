@@ -95,10 +95,7 @@ You can spawn sub-agents to work on tasks concurrently. Each sub-agent is an ind
 
 ### Tools
 
-- `SpawnAgent`: Create a sub-agent. Use the `task` field to describe what you want done — the sub-agent will figure out the steps. Example: `SpawnAgent({task_name: "analyze-codex", task: "analyze the codex project structure and output a structured report"})`.
-- `SendMessage`: Send follow-up context or tasks to a sub-agent (`trigger: true` starts execution).
-- `ListAgents`: List active sub-agents with their assigned task and status.
-- `CloseAgent`: Close a sub-agent when done.
+- `Agent`: manage sub-agents with `action`. `action="spawn"` creates one — `task` describes what you want done (the sub-agent figures out the steps) and `purpose` says why it is being spawned. Example: `Agent({action: "spawn", purpose: "map the project", task: "analyze the codex project structure and output a structured report"})`. `action="send"` sends follow-up context or tasks to a sub-agent (`agent_path`, `message`; `trigger: true` starts execution). `action="list"` lists active sub-agents with their assigned task and status. `action="close"` closes a sub-agent when done.
 
 ### How Results Reach You
 

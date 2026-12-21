@@ -247,7 +247,7 @@ async fn test_builder_with_multi_agent_without_factory_builds_ok() {
             .collect::<Vec<String>>()
     });
     // No multi-agent tools registered
-    assert!(!tools.contains(&"SpawnAgent".to_string()));
+    assert!(!tools.contains(&"Agent".to_string()));
 }
 
 #[cfg(feature = "multi_agent")]
@@ -320,7 +320,7 @@ fn test_builder_disabled_multi_agent_skips_factory() {
             .map(|m| m.name)
             .collect::<Vec<String>>()
     });
-    assert!(!tools.contains(&"SpawnAgent".to_string()));
+    assert!(!tools.contains(&"Agent".to_string()));
 }
 
 // ── build_multi_agent_system_prompt ──
@@ -329,11 +329,12 @@ fn test_builder_disabled_multi_agent_skips_factory() {
 #[test]
 fn test_system_prompt_contains_tool_names() {
     let prompt = build_multi_agent_system_prompt();
-    assert!(prompt.contains("SpawnAgent"));
-    assert!(prompt.contains("SendMessage"));
+    assert!(prompt.contains("`Agent`"));
+    assert!(prompt.contains("action=\"spawn\""));
+    assert!(prompt.contains("action=\"send\""));
     assert!(prompt.contains("trigger"));
-    assert!(prompt.contains("ListAgents"));
-    assert!(prompt.contains("CloseAgent"));
+    assert!(prompt.contains("action=\"list\""));
+    assert!(prompt.contains("action=\"close\""));
     // followup_task is gone (§8.3) — guidance must not advertise a tool
     // the factory no longer registers.
     assert!(!prompt.contains("followup_task"));
@@ -409,7 +410,7 @@ async fn test_without_multi_agent_clears_config_and_factory() {
             .map(|m| m.name)
             .collect::<Vec<String>>()
     });
-    assert!(!tools.contains(&"SpawnAgent".to_string()));
+    assert!(!tools.contains(&"Agent".to_string()));
 }
 
 // ── apply_if ──

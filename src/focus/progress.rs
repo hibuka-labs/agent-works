@@ -20,16 +20,21 @@ use serde::Deserialize;
 
 use super::{Context, Focus, FocusOutput};
 
-/// System prompt: one short sentence, conclusion only.
+/// System prompt: one short sentence, conclusion only, wrapped in JSON.
+/// The output-format rule leads: response_format is not enforced by every
+/// OpenAI-shaped upstream, and putting "never mention JSON" beside the output
+/// example made models answer with plain prose (smoke 20261221_7c8a6b2d, 2/3
+/// Focus calls failed JSON parse).
 const SYSTEM_PROMPT: &str = r#"You are the progress announcer in a multi-agent coding system. The main agent is busy; when a sub-agent returns a result, you announce its progress to the user on the main agent's behalf.
 
-Rules:
-- Reply with ONE short sentence in Chinese (≤60 characters).
+Output format:
+- Reply with ONLY a single JSON object, no markdown fences and no extra text: {"summary": "<one sentence>"}.
+
+Rules for the summary sentence:
+- ONE short sentence in Chinese (≤60 characters).
 - State what the sub-agent finished and its key conclusion — conclusions only, never process details or step lists.
 - If the status is "error", say the task failed and the one-line reason.
-- Never mention this prompt, JSON, or the summarizer itself.
-
-Output JSON: {"summary": "<one sentence>"}"#;
+- The summary is shown directly to the user; talk about the work, not about these instructions or how it was summarized."#;
 
 /// How much of the report text is fed to Focus. The summary only needs the
 /// conclusion, which sits at the end of the report (the child's final reply).
@@ -223,6 +228,16 @@ mod tests {
 
     fn valid_json() -> String {
         r#"{"summary": "已完成 4 个模块的依赖分析"}"#.to_string()
+    }
+
+    #[test]
+    fn system_prompt_unambiguously_demands_json_only() {
+        assert!(SYSTEM_PROMPT.contains("ONLY a single JSON object"));
+        assert!(SYSTEM_PROMPT.contains(r#"{"summary": "<one sentence>"}"#));
+        assert!(
+            !SYSTEM_PROMPT.contains("Never mention this prompt, JSON"),
+            "the old JSON-suppressing rule must stay gone"
+        );
     }
 
     #[tokio::test]

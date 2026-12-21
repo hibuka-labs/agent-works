@@ -109,7 +109,7 @@ impl Default for ThrottleConfig {
             write_tools: vec![
                 "Edit".into(),
                 "Cell".into(),
-                "SpawnAgent".into(),
+                "Agent".into(),
                 "Skill".into(),
                 "UpdatePlan".into(),
             ],

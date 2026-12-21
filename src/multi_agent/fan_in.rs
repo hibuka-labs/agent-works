@@ -53,9 +53,10 @@ impl ChildResultRouter {
     /// session 20260904_c6559510: a 212,996-char / 53,276-token batch (extra
     /// rounds created by the parent's own nudges) exceeded the valve and was
     /// silently popped; the parent then synthesized from memory. ~4
-    /// chars/token for mixed CJK/EN, so 24,000 chars ≈ 6k tokens/report; even
-    /// 8 reports land near 50k tokens, far under a 120k valve.
-    pub const MAX_REPORT_CHARS: usize = 24_000;
+    /// chars/token for mixed CJK/EN, so 36,000 chars ≈ 9k tokens/report; even
+    /// 8 reports land near 72k tokens, under a 120k valve. Reports in smoke
+    /// 20261221_7c8a6b2d ran 32–34k chars, so 24k cut their tails mid-sentence.
+    pub const MAX_REPORT_CHARS: usize = 36_000;
 
     pub fn new() -> Self {
         Self {
@@ -256,6 +257,14 @@ mod tests {
         let (kept, total) = ChildResultRouter::clamp_report(&long);
         assert_eq!(kept.chars().count(), ChildResultRouter::MAX_REPORT_CHARS);
         assert_eq!(total, ChildResultRouter::MAX_REPORT_CHARS + 5_000);
+    }
+
+    #[test]
+    fn clamp_report_keeps_smoke_sized_reports_whole() {
+        let report = "x".repeat(34_000);
+        let (kept, total) = ChildResultRouter::clamp_report(&report);
+        assert_eq!(total, 34_000);
+        assert_eq!(kept.chars().count(), 34_000);
     }
 
     #[test]
