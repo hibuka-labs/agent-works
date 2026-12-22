@@ -137,8 +137,12 @@ struct ThrottleState {
 /// The inner guard's verdicts win (`Fail`/`Complete` end the run); the
 /// throttle only ever ADDS `HistoryControl` rollbacks. Not mounted = the
 /// mechanism does not exist for that agent.
+///
+/// Also usable standalone ([`ThrottleGuard::solo`]): with no inner guard, a
+/// non-firing turn returns `GuardDecision::Pass` so a `GuardChain` can hand
+/// the turn to the next entry.
 pub struct ThrottleGuard {
-    inner: Arc<dyn ReactLoopGuard>,
+    inner: Option<Arc<dyn ReactLoopGuard>>,
     cfg: ThrottleConfig,
     state: Mutex<ThrottleState>,
 }
@@ -146,7 +150,16 @@ pub struct ThrottleGuard {
 impl ThrottleGuard {
     pub fn new(inner: Arc<dyn ReactLoopGuard>, cfg: ThrottleConfig) -> Self {
         Self {
-            inner,
+            inner: Some(inner),
+            cfg,
+            state: Mutex::new(ThrottleState::default()),
+        }
+    }
+
+    /// Standalone form: no inner guard — a non-firing turn returns `Pass`.
+    pub fn solo(cfg: ThrottleConfig) -> Self {
+        Self {
+            inner: None,
             cfg,
             state: Mutex::new(ThrottleState::default()),
         }
@@ -284,15 +297,29 @@ impl ReactLoopGuard for ThrottleGuard {
                 then: Some(payload),
             });
         }
-        self.inner.on_turn(ctx).await
+        match &self.inner {
+            Some(inner) => inner.on_turn(ctx).await,
+            None => GuardDecision::Pass,
+        }
+    }
+
+    async fn on_tool_call(&self, ctx: &GuardCtx) -> GuardDecision {
+        match &self.inner {
+            Some(inner) => inner.on_tool_call(ctx).await,
+            None => GuardDecision::Pass,
+        }
     }
 
     fn set_notice(&self, handle: NoticeHandle) {
-        self.inner.set_notice(handle);
+        if let Some(inner) = &self.inner {
+            inner.set_notice(handle);
+        }
     }
 
     fn set_provider_source(&self, handle: ProviderHandle) {
-        self.inner.set_provider_source(handle);
+        if let Some(inner) = &self.inner {
+            inner.set_provider_source(handle);
+        }
     }
 }
 

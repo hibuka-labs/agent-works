@@ -266,10 +266,7 @@ async fn manual_mode_hard_excludes_write_tools() {
             "w".to_string(),
             ChildConfig {
                 system_prompt: Some("p".to_string()),
-                tool_names: Some(BTreeSet::from([
-                    "Read".to_string(),
-                    "Edit".to_string(),
-                ])),
+                tool_names: Some(BTreeSet::from(["Read".to_string(), "Edit".to_string()])),
                 ..Default::default()
             },
         )
@@ -295,10 +292,7 @@ async fn auto_mode_leaves_write_tools_alone() {
             "w".to_string(),
             ChildConfig {
                 system_prompt: Some("p".to_string()),
-                tool_names: Some(BTreeSet::from([
-                    "Read".to_string(),
-                    "Edit".to_string(),
-                ])),
+                tool_names: Some(BTreeSet::from(["Read".to_string(), "Edit".to_string()])),
                 ..Default::default()
             },
         )

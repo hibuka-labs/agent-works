@@ -170,10 +170,7 @@ fn test_collect_denied_tools_filters_denied_only() {
 
 #[test]
 fn test_collect_denied_tools_empty_when_no_denials() {
-    let events = vec![
-        tool_finished("Read", false),
-        text_delta("all good", None),
-    ];
+    let events = vec![tool_finished("Read", false), text_delta("all good", None)];
     assert!(collect_denied_tools(&events).is_empty());
 }
 

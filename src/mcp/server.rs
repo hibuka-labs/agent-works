@@ -496,6 +496,13 @@ impl McpServer {
                     final_text.join("\n")
                 )
             }
+            Ok(RunOutcome::Stopped { reason }) => {
+                format!(
+                    "Task stopped: {}\n\nPartial output:\n{}",
+                    reason,
+                    final_text.join("\n")
+                )
+            }
             Err(e) => format!("Agent error: {}", e),
         };
 

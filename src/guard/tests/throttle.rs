@@ -288,3 +288,82 @@ async fn disabled_by_default_is_passthrough() {
         ));
     }
 }
+
+/// Value: protects=standalone usage — with no inner guard a miss returns
+/// `Pass` (so a GuardChain falls through) and a hit still rolls back.
+/// fails_when=a solo throttle returns Complete on a miss or never fires;
+/// why_new=solo/Pass support is new (guard framework 2026-12-22).
+#[tokio::test]
+async fn solo_misses_return_pass_and_hits_roll_back() {
+    let disabled = ThrottleGuard::solo(ThrottleConfig::default());
+    assert!(matches!(
+        disabled.on_turn(&ctx_hot_empty()).await,
+        GuardDecision::Pass
+    ));
+
+    let g = ThrottleGuard::solo(enabled_cfg());
+    assert!(matches!(
+        g.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await,
+        GuardDecision::Pass
+    ));
+    assert!(matches!(
+        g.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await,
+        GuardDecision::Pass
+    ));
+    assert!(matches!(
+        g.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await,
+        GuardDecision::HistoryControl(_)
+    ));
+}
+
+/// Value: protects=solo chain wiring — a standalone throttle in a GuardChain
+/// passes misses to the lower-priority entry and short-circuits on a hit.
+/// fails_when=a solo miss swallows the chain or a hit lets the inner run.
+/// why_new=GuardChain wiring is new (guard framework 2026-12-22).
+#[tokio::test]
+async fn solo_throttle_in_a_guard_chain_falls_through_and_short_circuits() {
+    let chain = agent_base::GuardChain::new()
+        .push(20, Arc::new(ThrottleGuard::solo(enabled_cfg())))
+        .push(0, inner());
+    assert!(matches!(
+        chain.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await,
+        GuardDecision::Complete
+    ));
+    assert!(matches!(
+        chain.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await,
+        GuardDecision::Complete
+    ));
+    assert!(matches!(
+        chain.on_turn(&ctx_hot_with(vec![call("Read", "/x")])).await,
+        GuardDecision::HistoryControl(_)
+    ));
+}
+
+/// Value: protects=the on_tool_call forwarding gap fix — an inner guard's
+/// `on_tool_call` verdict is reachable through ThrottleGuard; standalone
+/// returns Pass.
+/// fails_when=the wrapper swallows inner on_tool_call (old default Complete);
+/// why_new=behavior fix (guard framework 2026-12-22 §3.5 item 3).
+#[tokio::test]
+async fn on_tool_call_forwards_to_inner_and_solo_passes() {
+    struct ToolInner;
+    #[async_trait::async_trait]
+    impl ReactLoopGuard for ToolInner {
+        async fn on_turn(&self, _ctx: &GuardCtx) -> GuardDecision {
+            GuardDecision::Complete
+        }
+        async fn on_tool_call(&self, _ctx: &GuardCtx) -> GuardDecision {
+            GuardDecision::RetryTurn
+        }
+    }
+    let wrapped = ThrottleGuard::new(Arc::new(ToolInner), ThrottleConfig::default());
+    assert!(matches!(
+        wrapped.on_tool_call(&ctx_hot_empty()).await,
+        GuardDecision::RetryTurn
+    ));
+    let solo = ThrottleGuard::solo(enabled_cfg());
+    assert!(matches!(
+        solo.on_tool_call(&ctx_hot_empty()).await,
+        GuardDecision::Pass
+    ));
+}

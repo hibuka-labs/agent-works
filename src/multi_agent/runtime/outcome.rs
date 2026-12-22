@@ -34,6 +34,7 @@ pub(super) fn summarize_outcome(outcome: &RunOutcome) -> String {
             format!("max turns exceeded ({} turns)", turns)
         }
         RunOutcome::Cancelled => "cancelled".to_string(),
+        RunOutcome::Stopped { reason } => format!("task stopped: {}", reason),
     }
 }
 
@@ -50,6 +51,7 @@ pub(super) fn result_kind(outcome: &RunOutcome) -> ResultKind {
             ResultKind::Failed(format!("max turns exceeded ({turns} turns)"))
         }
         RunOutcome::Cancelled => ResultKind::Cancelled,
+        RunOutcome::Stopped { .. } => ResultKind::Cancelled,
     }
 }
 

@@ -167,11 +167,7 @@ fn read_only_resolution_covers_all_write_tools() {
         AgentAutonomy::Auto,
         true,
         &table,
-        &[
-            "Edit".to_string(),
-            "Edit".to_string(),
-            "Shell".to_string(),
-        ],
+        &["Edit".to_string(), "Edit".to_string(), "Shell".to_string()],
     );
     for t in ["Edit", "Edit", "Shell"] {
         assert!(res.excluded_tools.contains(t));
