@@ -52,6 +52,7 @@ fn bench_control_plane(c: &mut Criterion) {
             total_tokens: None,
             reasoning_tokens: None,
             cache_read_tokens: None,
+            cache_creation_tokens: None,
         };
         b.iter(|| black_box(usage_total(&u)));
     });
