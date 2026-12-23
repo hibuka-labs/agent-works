@@ -1,6 +1,6 @@
 [package]
 name = "agent-works"
-version = "0.17.2"
+version = "0.17.3"
 edition = "2024"
 description = "Batteries-included Agent toolbox built on agent-base"
 license = "MIT OR Apache-2.0"
@@ -40,7 +40,7 @@ full = ["mcp", "skill", "cli", "prompt_skill", "yaml_skill", "hot-reload", "focu
 fuzzing = ["mcp", "skill", "prompt_skill", "multi_agent"]
 
 [dependencies]
-agent-base = { version = "0.16.3" }
+agent-base = { version = "0.16.4" }
 # Shared capability vocabulary (phi-cap): one set of types for every shape
 # that declares capabilities — plugins and capability packs alike.
 phi-cap = { version = "0.1.0", features = ["serde"] }
@@ -151,3 +151,7 @@ required-features = ["mcp"]
 name = "multi_agent"
 required-features = ["multi_agent"]
 
+# LOCAL DEV ONLY — DO NOT COMMIT
+# The release script strips this section (publish resolves from crates.io).
+# Restored after each release so the sibling checkouts stay visible: a local
+# change in a family crate must reach phimint without a publish.
