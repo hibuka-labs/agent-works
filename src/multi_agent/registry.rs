@@ -666,6 +666,28 @@ impl AgentRegistry {
             .count()
     }
 
+    /// Child agents that still owe the parent a report — either work is
+    /// outstanding, or results are posted but the fan-in has not handed
+    /// them to the parent yet.
+    ///
+    /// This is the guard probe input for "a parked turn is waiting on
+    /// fan-in, not stalling" (session 20261223_dfc48186: the completion
+    /// judge pushed the model to redo the children's work itself while the
+    /// reports were still in flight). A closing agent owes nothing — its
+    /// cancel was requested and no result epilogue will come.
+    pub fn pending_children(&self) -> usize {
+        self.agents
+            .values()
+            .filter(|e| {
+                !e.closing
+                    && (e.in_flight
+                        || e.queue_len > 0
+                        || e.results_posted < 1
+                        || e.results_handed_over < e.results_posted)
+            })
+            .count()
+    }
+
     /// Fan-in quiescence predicate — may a pending batch fire now?
     ///
     /// All three clauses must hold:

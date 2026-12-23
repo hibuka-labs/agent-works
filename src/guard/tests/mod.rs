@@ -310,11 +310,13 @@ impl LlmProvider for MockErrorClient {
 }
 
 mod boundaries;
+mod children_wait;
 mod decisions;
 mod integrity_retry;
 mod judge;
 mod judge_function_tests;
 mod judge_parse;
 mod notice_tests;
+mod nudge_voice;
 mod scenes;
 mod short_response;

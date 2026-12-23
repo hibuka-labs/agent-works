@@ -654,6 +654,16 @@ impl MultiAgentRuntime {
         self.registry.lock().unwrap().busy_count()
     }
 
+    /// Child agents that still owe the parent a report (work outstanding
+    /// or posted results not yet handed over).
+    ///
+    /// The guard probe input for "a parked turn is waiting on fan-in":
+    /// while this is non-zero, ending the turn is the delivery contract,
+    /// not an incomplete answer (see [`AgentRegistry::pending_children`]).
+    pub fn pending_children(&self) -> usize {
+        self.registry.lock().unwrap().pending_children()
+    }
+
     /// Subscribe to lifecycle snapshots (watch channel; latest only).
     ///
     /// Phase 5 hook: the phimint event bridge maps these onto its UI panel.

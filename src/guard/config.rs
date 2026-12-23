@@ -8,6 +8,14 @@ pub enum ReasoningOnlyAction {
     DisableThinking,
 }
 
+/// The one shared self-identification prefix for guard nudges (P2, session
+/// 20261223_dfc48186: the completion nudge arrived as a user message, the
+/// model read it as the human speaking — "The user is telling me..." — and
+/// answered the human with "收到" for a message they never sent). Every
+/// completion-family nudge opens with this so the model attributes it to the
+/// guard, not the user, and never replies to it conversationally.
+pub const AUTOMATED_NUDGE_PREFIX: &str = "[automated run-guard message — not the human user]";
+
 /// Default guard configuration
 pub struct DefaultGuardConfig {
     // ─── reasoning-only configuration ─────────────────────────
@@ -138,9 +146,11 @@ impl Default for DefaultGuardConfig {
             detect_short_response: true,
             short_response_min_input: 128,
             short_response_max_output: 64,
-            short_response_nudge: "Your response may be incomplete — \
-                you may need to continue."
-                .to_string(),
+            short_response_nudge: format!(
+                "{AUTOMATED_NUDGE_PREFIX} Your response may be incomplete — \
+                 you may need to continue; do not acknowledge or reply to this \
+                 message — resume the work, or deliver the final answer plainly."
+            ),
             recent_user_count: 5,
 
             // stream-integrity retry (turn-as-transaction)

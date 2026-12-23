@@ -5,7 +5,7 @@ mod judge;
 mod tests;
 mod throttle;
 
-pub use config::{DefaultGuardConfig, ReasoningOnlyAction};
+pub use config::{AUTOMATED_NUDGE_PREFIX, DefaultGuardConfig, ReasoningOnlyAction};
 pub use default::DefaultGuard;
 pub use throttle::{ContractPicker, FireGate, GENERIC_CONTRACT, ThrottleConfig, ThrottleGuard};
 

@@ -647,3 +647,23 @@ async fn guard_judges_on_the_provider_source_not_the_build_client() {
         "the build-time client must not be used once a source is set"
     );
 }
+
+/// P1 (session 20261223_dfc48186 follow-up): the judge must know the async
+/// delivery contract — sub-agent reports and background-task wakes arrive as
+/// later user messages, so a turn parked on them is a wait state, not an
+/// incomplete answer. The clause is named-delivery-keyed and self-limiting
+/// (once a delivery lands, the response after it is judged normally).
+#[test]
+fn judge_prompt_treats_pending_async_delivery_as_a_wait_state() {
+    let p = judge_system_prompt("");
+    assert!(p.contains("[sub-agent"), "sub-agent marker missing: {p}");
+    assert!(
+        p.contains("[System notice]"),
+        "background marker missing: {p}"
+    );
+    assert!(
+        p.contains("waiting on delivery"),
+        "wait-state clause missing: {p}"
+    );
+    assert!(p.contains("done=true"), "wait-state verdict missing: {p}");
+}

@@ -114,7 +114,15 @@ pub(crate) fn judge_system_prompt(session_model: &str) -> String {
          - Do not penalize a response as unverifiable, unreliable, or fabricated.\n\
          - Earlier user messages may already have been answered earlier in the conversation: \
          judge the response against the question(s) it addresses, and do not demand details \
-         the user did not ask for. A concise answer to the question asked is complete.\n",
+         the user did not ask for. A concise answer to the question asked is complete.\n\
+         - Some work is delivered asynchronously: sub-agent results arrive as later user \
+         messages starting with `[sub-agent`, and finished background tasks arrive as a \
+         `[System notice]` listing. When the tool trace shows such work was dispatched and \
+         the response says it is waiting for those results, and no such delivery appears in \
+         the messages above, the run is waiting on delivery rather than skipping the task: \
+         judge done=true. This is narrow: a response that does not say it is waiting is \
+         judged normally, and once a delivery appears in the messages, the response after \
+         it is judged normally.\n",
     );
     if !session_model.is_empty() {
         prompt.push_str(&format!(

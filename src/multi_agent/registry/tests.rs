@@ -576,3 +576,64 @@ fn spawn_error_display() {
         "agent with this path already exists"
     );
 }
+
+// ── pending_children: reports still owed to the parent ──────────────────
+
+#[test]
+fn pending_children_counts_reports_owed_to_the_parent() {
+    let (mut reg, path) = registered(MultiAgentConfig::enabled(), "a");
+    // Spawn→send window: registered, nothing delivered yet.
+    assert_eq!(reg.pending_children(), 1);
+    reg.note_enqueued(&path);
+    reg.note_dequeued(&path);
+    assert_eq!(
+        reg.pending_children(),
+        1,
+        "a working child still owes a report"
+    );
+    reg.note_posted(&path, ResultKind::Success);
+    assert_eq!(
+        reg.pending_children(),
+        1,
+        "posted but not handed over — the report has not reached the parent"
+    );
+    reg.note_batch_handed_over(&path);
+    assert_eq!(reg.pending_children(), 0, "handed over — nothing owed");
+}
+
+#[test]
+fn pending_children_treats_closing_as_owed_nothing() {
+    let (mut reg, path) = registered(MultiAgentConfig::enabled(), "a");
+    reg.note_enqueued(&path);
+    reg.note_dequeued(&path);
+    assert_eq!(reg.pending_children(), 1);
+    reg.note_closing(&path);
+    assert_eq!(
+        reg.pending_children(),
+        0,
+        "a cancelled child posts no result epilogue — it owes the parent nothing"
+    );
+}
+
+#[test]
+fn pending_children_counts_multi_task_children_working_again() {
+    let (mut reg, path) = registered(MultiAgentConfig::enabled(), "a");
+    reg.note_enqueued(&path);
+    reg.note_dequeued(&path);
+    reg.note_posted(&path, ResultKind::Success);
+    reg.note_batch_handed_over(&path);
+    assert_eq!(reg.pending_children(), 0, "settled");
+    reg.note_enqueued(&path);
+    reg.note_dequeued(&path);
+    assert_eq!(
+        reg.pending_children(),
+        1,
+        "working again — another result is coming"
+    );
+}
+
+#[test]
+fn pending_children_is_zero_on_an_empty_registry() {
+    let reg = AgentRegistry::new(MultiAgentConfig::enabled());
+    assert_eq!(reg.pending_children(), 0);
+}

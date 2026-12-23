@@ -5,7 +5,7 @@ use agent_base::types::FinishReason;
 use async_trait::async_trait;
 use std::sync::{Arc, Mutex};
 
-use super::config::{DefaultGuardConfig, ReasoningOnlyAction};
+use super::config::{AUTOMATED_NUDGE_PREFIX, DefaultGuardConfig, ReasoningOnlyAction};
 use super::judge::call_completion_judge;
 
 /// Default guard implementation
@@ -23,6 +23,13 @@ pub struct DefaultGuard {
     /// Notice handle injected by the engine (Batch E). `None` until
     /// `set_notice` is called — without it, guard behavior is unchanged.
     notice: Mutex<Option<agent_base::NoticeHandle>>,
+    /// Live count of the asynchronous deliveries the run is still owed —
+    /// sub-agent reports and bounded background-task wakes — supplied by the
+    /// product (session 20261223_dfc48186). While it returns non-zero, a
+    /// text-only turn end is a wait state, not an incomplete answer: the
+    /// reports arrive as synthetic turns and the run continues on its own.
+    /// `None` (the default) keeps behavior unchanged.
+    delivery_probe: Option<Arc<dyn Fn() -> usize + Send + Sync>>,
 }
 
 impl DefaultGuard {
@@ -32,6 +39,7 @@ impl DefaultGuard {
             llm_client: None,
             provider_source: Mutex::new(None),
             notice: Mutex::new(None),
+            delivery_probe: None,
         }
     }
 
@@ -42,7 +50,26 @@ impl DefaultGuard {
             llm_client: Some(llm_client),
             provider_source: Mutex::new(None),
             notice: Mutex::new(None),
+            delivery_probe: None,
         }
+    }
+
+    /// Supply the live pending-delivery probe (sub-agent reports + background
+    /// wakes). While the probe returns non-zero, text-only turn ends pass
+    /// instead of nudging: the turn is waiting on asynchronous delivery, and
+    /// a "Continue working" nudge there made the model redo the dispatched
+    /// work itself (session 20261223_dfc48186 — double tokens, duplicate
+    /// analysis).
+    pub fn with_delivery_probe(mut self, probe: Arc<dyn Fn() -> usize + Send + Sync>) -> Self {
+        self.delivery_probe = Some(probe);
+        self
+    }
+
+    /// True while the run still owes asynchronous deliveries.
+    fn delivery_pending(&self) -> bool {
+        self.delivery_probe
+            .as_ref()
+            .is_some_and(|probe| probe() > 0)
     }
 
     /// The client the completion judge runs on: the engine's live provider
@@ -100,7 +127,9 @@ impl DefaultGuard {
                 } else {
                     GuardDecision::Continue {
                         nudge: Some(format!(
-                            "Your answer is incomplete: {}. Continue working on the task.",
+                            "{AUTOMATED_NUDGE_PREFIX} Your answer is incomplete: {}. \
+                             Continue working on the task now; do not acknowledge or \
+                             reply to this message — resume the work directly.",
                             judge.reason
                         )),
                     }
@@ -366,6 +395,15 @@ impl ReactLoopGuard for DefaultGuard {
             // state steamrolls interactive flows (session 20261022_bb8c2dc3:
             // the completion judge pushed the model on and it decided the
             // user's design choices for them).
+            GuardDecision::Complete
+        } else if self.delivery_pending() {
+            // Asynchronous deliveries are still owed (sub-agent reports or
+            // background-task wakes): ending here is *waiting on delivery*,
+            // not an incomplete task — the results arrive as synthetic turns
+            // and the run continues on its own. A "continue working" nudge in
+            // this state made the model redo the dispatched work itself
+            // (session 20261223_dfc48186: double tokens and two copies of
+            // the same analysis in one context).
             GuardDecision::Complete
         } else if ctx.is_text_only {
             self.handle_text_only(ctx).await
