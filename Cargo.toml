@@ -73,7 +73,7 @@ sha2 = "0.10"
 
 # code-exec（`code_cell` 工具）：引擎 + 命名空间契约。能力包刻意不拉进来——
 # 装配在挂接层/应用层（sdk-assembly §9.3，三条禁令）。
-codexec = { version = "0.2.1", optional = true }
+codexec = { version = "0.2.2", optional = true }
 phi-ns = { version = "0.1.0", optional = true }
 # 图片事件 → Content::Image 的字节编码（phi-ns 同 minor）
 base64 = { version = "0.23", optional = true }
@@ -110,7 +110,7 @@ http-body-util = "0.1"
 # P2/P3 acceptance (sdk-assembly §10): the assembled stack — codexec with the
 # real `b.*` / `desk.*` / `m.*` packs — lives in the挂接层 (§9.3), never inside
 # the engine or the pack. phi-tools is here to measure Path A of the 并存对账.
-codexec = { version = "0.2.1" }
+codexec = { version = "0.2.2" }
 phi-ns = { version = "0.1.0" }
 phi-ns-browser = { version = "0.1.0" }
 phi-ns-desktop = { version = "0.1.0" }
