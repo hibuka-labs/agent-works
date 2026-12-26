@@ -39,8 +39,13 @@ pub struct DefaultGuardConfig {
     /// intermittent offender (nudge → one token tool call → think again)
     /// resets it every time and never escalates — the run would burn its
     /// whole budget without landing anything. This counter never resets:
-    /// past it, the run ends gracefully.
+    /// at the bound the model gets one final-warning nudge; past it, the run
+    /// ends gracefully.
     pub reasoning_only_total_max: usize,
+    /// Final warning at the run-wide bound — one turn to land the answer
+    /// before the run ends. Stronger than the strike nudges: it names the
+    /// consequence.
+    pub reasoning_only_bound_nudge: String,
     /// Reasoning-only handling strategy
     pub reasoning_only_action: ReasoningOnlyAction,
     /// How many CONSECUTIVE turns may be cut off by the output-token limit
@@ -100,6 +105,13 @@ pub struct DefaultGuardConfig {
     /// Default false: a thought glimpsed in the thoughts panel is tolerable;
     /// visible TEXT is not.
     pub thinking_is_visible: bool,
+
+    // ─── graceful stop (user-visible) ─────────────────────────
+    /// Closing line for a graceful guard stop — `{reason}` is replaced with
+    /// the stop reason. A guard-driven end must never be silent: the user
+    /// sees a cut turn and reads it as "the agent stopped mid-task with no
+    /// report" (session 20261223_318193d7, five silent kills).
+    pub graceful_stop_notice: String,
 }
 
 impl Default for DefaultGuardConfig {
@@ -118,6 +130,11 @@ impl Default for DefaultGuardConfig {
                 elsewhere on the machine — produce it here."
                 .to_string(),
             reasoning_only_total_max: 8,
+            reasoning_only_bound_nudge: "You have answered with reasoning only too many \
+                times in this session and the allowance is used up. This is the last \
+                warning: call a tool or write your final answer NOW — the next \
+                reasoning-only answer ends the run."
+                .to_string(),
             reasoning_only_max_truncations: 2,
             truncation_nudge: "Your previous response was cut off by the output \
                 token limit before you could finish it. Be brief: skip the long \
@@ -156,6 +173,11 @@ impl Default for DefaultGuardConfig {
             // stream-integrity retry (turn-as-transaction)
             max_silent_retries: 1,
             thinking_is_visible: false,
+
+            // graceful stop (user-visible)
+            graceful_stop_notice: "Run ended early ({reason}). Nothing was lost — the \
+                work is on disk; send another message to continue."
+                .to_string(),
         }
     }
 }

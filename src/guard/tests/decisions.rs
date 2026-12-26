@@ -1,4 +1,39 @@
 use super::*;
+use agent_base::engine::react_loop_guard::GuardEffect;
+use agent_base::types::NoticeKind;
+
+/// Unpack the visible graceful-stop shape: a display-only warning (the report
+/// the user is owed) followed by a stop that marks the run neither completed
+/// nor failed. Panics on the old silent `Complete` — a guard-driven end is
+/// never silent (session 20261223_318193d7: five silent kills).
+fn assert_visible_stop(decision: &GuardDecision, expect_reason: &str) {
+    let GuardDecision::Effects(effects) = decision else {
+        panic!("a graceful end is Effects(notice + stop), got: {decision:?}");
+    };
+    let mut notice_text = None;
+    let mut stop_reason = None;
+    for effect in effects {
+        match effect {
+            GuardEffect::Notice { kind, text } => {
+                assert_eq!(*kind, NoticeKind::Warning, "the notice is a warning line");
+                notice_text = Some(text.clone());
+            }
+            GuardEffect::Stop { reason } => stop_reason = Some(reason.clone()),
+            other => panic!("unexpected effect in a graceful stop: {other:?}"),
+        }
+    }
+    let notice = notice_text.expect("the stop carries a visible notice — never a silent end");
+    let reason = stop_reason.expect("the stop carries a reason");
+    assert_eq!(reason, expect_reason, "the stop reason names the cause");
+    assert!(
+        notice.contains(expect_reason),
+        "the notice says why: {notice}"
+    );
+    assert!(
+        notice.contains("send another message"),
+        "the notice says what to do next: {notice}"
+    );
+}
 
 // ── GuardDecision pattern matching ──
 
@@ -277,10 +312,9 @@ async fn test_disable_thinking_strategy_already_disabled() {
     let mut ctx = make_ctx(3, 0, false, true, false, false);
     ctx.thinking_disabled = true;
     let decision = guard.on_turn(&ctx).await;
-    assert!(
-        matches!(decision, GuardDecision::Complete),
-        "thinking disabled + reasoning-only → Complete (graceful end), got: {:?}",
-        decision
+    assert_visible_stop(
+        &decision,
+        "the model still answers with reasoning only after thinking was disabled",
     );
 }
 
@@ -449,8 +483,10 @@ async fn the_second_reasoning_only_strike_nudges_the_landing_not_the_generic_wor
 
 /// The run-wide bound: an intermittent offender resets the CONSECUTIVE counter
 /// on every tool call, so the consecutive policy alone never escalates — the
-/// run would burn its whole budget thinking, one nudge at a time. Past the
-/// run-wide bound the run ends gracefully.
+/// run would burn its whole budget thinking, one nudge at a time. The bound
+/// stays hard: at the edge the model gets ONE final warning, past it the run
+/// ends — visibly (a silent end reads as "the agent stopped mid-task with no
+/// report", session 20261223_318193d7).
 #[tokio::test]
 async fn the_run_wide_bound_ends_the_run_even_when_the_strikes_are_not_consecutive() {
     let config = DefaultGuardConfig {
@@ -459,17 +495,25 @@ async fn the_run_wide_bound_ends_the_run_even_when_the_strikes_are_not_consecuti
         reasoning_only_total_max: 8,
         ..DefaultGuardConfig::default()
     };
+    let final_warning = config.reasoning_only_bound_nudge.clone();
     let guard = DefaultGuard::new(config);
 
     // Consecutive count is 1 (a tool call reset it), but the run has already
-    // burned 8 reasoning-only turns → the run ends.
+    // burned 8 reasoning-only turns → one final warning at the edge.
     let mut ctx = make_ctx(1, 0, false, true, false, false);
     ctx.total_reasoning_only_turns = 8;
     let decision = guard.on_turn(&ctx).await;
-    assert!(
-        matches!(decision, GuardDecision::Complete),
-        "past the run-wide bound → Complete, got: {decision:?}"
-    );
+    let GuardDecision::Continue { nudge: Some(nudge) } = &decision else {
+        panic!("at the bound → the final-warning nudge, got: {decision:?}");
+    };
+    assert_eq!(nudge, &final_warning, "the edge warning is its own wording");
+
+    // The next one (still strikes=1 — the tool call in between does not help)
+    // ends the run, with a report attached.
+    let mut ctx = make_ctx(1, 0, false, true, false, false);
+    ctx.total_reasoning_only_turns = 9;
+    let decision = guard.on_turn(&ctx).await;
+    assert_visible_stop(&decision, "the model kept answering with reasoning only");
 
     // Under the bound, the same state still nudges.
     let mut ctx = make_ctx(1, 0, false, true, false, false);
@@ -514,12 +558,10 @@ async fn a_truncated_turn_is_nudged_to_be_brief_not_charged_as_disobedience() {
         "the truncation nudge must not be the generic 'stop thinking' one"
     );
 
-    // Still truncated after the budget → end the run gracefully.
+    // Still truncated after the budget → end the run gracefully, with the
+    // report the user is owed.
     let mut ctx = make_ctx(2, 0, false, true, false, false);
     ctx.finish_reason = FinishReason::Truncated { reason: None };
     let decision = guard.on_turn(&ctx).await;
-    assert!(
-        matches!(decision, GuardDecision::Complete),
-        "repeated truncation → Complete (graceful end), got: {decision:?}"
-    );
+    assert_visible_stop(&decision, "responses keep hitting the output-token limit");
 }

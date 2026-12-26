@@ -1,5 +1,5 @@
 use agent_base::ProviderHandle;
-use agent_base::engine::react_loop_guard::{GuardCtx, GuardDecision, ReactLoopGuard};
+use agent_base::engine::react_loop_guard::{GuardCtx, GuardDecision, GuardEffect, ReactLoopGuard};
 use agent_base::llm_trait::LlmProvider;
 use agent_base::types::FinishReason;
 use async_trait::async_trait;
@@ -88,6 +88,23 @@ impl DefaultGuard {
         self.notice.lock().unwrap().clone()
     }
 
+    /// End the run gracefully AND visibly: a display-only notice first (the
+    /// report the user is owed), then a stop that marks the run neither
+    /// completed nor failed. The old silent `Complete` here read as "the
+    /// agent stopped mid-task with no report" (session 20261223_318193d7:
+    /// five silent kills in one afternoon).
+    fn graceful_stop(&self, reason: &str) -> GuardDecision {
+        GuardDecision::Effects(vec![
+            GuardEffect::Notice {
+                kind: agent_base::types::NoticeKind::Warning,
+                text: self.config.graceful_stop_notice.replace("{reason}", reason),
+            },
+            GuardEffect::Stop {
+                reason: reason.to_string(),
+            },
+        ])
+    }
+
     /// Run the completion judge for a text-only turn and map its verdict to a
     /// guard decision: nudge back into the loop on `done:false`, the
     /// configured fail-open/fail-closed behavior when the judge call fails.
@@ -158,17 +175,30 @@ impl DefaultGuard {
 
         // The run-wide bound first: an intermittent offender resets the
         // consecutive counter on every tool call, so it would never escalate
-        // and the run would spend its whole budget thinking. Past the bound,
-        // end the run gracefully — the work stays on disk, and an unattended
-        // batch scores an empty patch and a finished run the same.
-        if ctx.total_reasoning_only_turns >= self.config.reasoning_only_total_max {
+        // and the run would spend its whole budget thinking. The bound stays
+        // hard for exactly that reason. At the bound, spend ONE turn on a
+        // final warning; past it, end the run visibly (graceful_stop) — the
+        // work stays on disk, and an unattended batch scores an empty patch
+        // and a finished run the same.
+        if ctx.total_reasoning_only_turns > self.config.reasoning_only_total_max {
             tracing::info!(
                 session_id = %ctx.session_id,
                 total = ctx.total_reasoning_only_turns,
                 consecutive = strikes,
                 "reasoning-only turns passed the run-wide bound — ending the run gracefully"
             );
-            return GuardDecision::Complete;
+            return self.graceful_stop("the model kept answering with reasoning only");
+        }
+        if ctx.total_reasoning_only_turns == self.config.reasoning_only_total_max {
+            tracing::info!(
+                session_id = %ctx.session_id,
+                total = ctx.total_reasoning_only_turns,
+                consecutive = strikes,
+                "reasoning-only turns hit the run-wide bound — one final warning"
+            );
+            return GuardDecision::Continue {
+                nudge: Some(self.config.reasoning_only_bound_nudge.clone()),
+            };
         }
 
         // A truncated turn is a BUDGET problem, not a discipline problem: the
@@ -184,7 +214,7 @@ impl DefaultGuard {
                     "responses keep hitting the output-token limit — ending the run \
                      gracefully (the model cannot finish inside the cap)"
                 );
-                return GuardDecision::Complete;
+                return self.graceful_stop("responses keep hitting the output-token limit");
             }
             return GuardDecision::Continue {
                 nudge: Some(self.config.truncation_nudge.clone()),
@@ -230,7 +260,10 @@ impl DefaultGuard {
                             "reasoning-only persists with thinking disabled — the endpoint ignores \
                              thinking-disable; ending the run gracefully instead of failing it"
                         );
-                        return GuardDecision::Complete;
+                        return self.graceful_stop(
+                            "the model still answers with reasoning only after thinking \
+                             was disabled",
+                        );
                     }
 
                     // Disable thinking and continue
