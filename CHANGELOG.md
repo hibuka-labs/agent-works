@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-26
+
+### Added
+
+- **The run-wide bound spends one turn on a final warning.** An intermittent
+  offender resets the consecutive counter on every tool call, so it never
+  escalates and the run spends its whole budget thinking. At the bound the
+  guard now buys ONE final-warning turn; past it, the run ends.
+
+- **The graceful stop is visible.** Ending the run used to be a silent
+  `Complete`, which read as "the agent stopped mid-task with no report" (five
+  silent kills in one afternoon). The stop now emits a display-only warning
+  notice — the report the user is owed — and then stops the run, marking it
+  neither completed nor failed (`RunOutcome::Stopped`).
+
 ## [0.17.2] - 2026-12-13
 
 ### Added
