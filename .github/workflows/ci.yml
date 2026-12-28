@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `macos-15-intel`, not `macos-13`: `macos-13` now resolves to
+        # `macos-15-intel`, not `macos-latest`: `macos-latest` now resolves to
         # the macOS arm64 runner, whose pool is capacity constrained on public
         # repos — on 2026-12-26 runs of the macos test job sat in queue for
         # 15 min each, never got a runner, and were cancelled ("The job was
